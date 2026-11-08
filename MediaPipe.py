@@ -55,7 +55,7 @@ def draw_landmarks_on_image(rgb_image, detection_result):
 ##### DOWNLOAD TEST IMAGE #####
 ###############################
 
-import os
+import os 
 
 script_dir = os.path.dirname(os.path.abspath(__file__))
 image_path = os.path.join(script_dir, "image.jpg")
