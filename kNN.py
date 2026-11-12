@@ -11,6 +11,8 @@ from sklearn.svm import SVC
 from sklearn.preprocessing import StandardScaler
 from sklearn.pipeline import make_pipeline
 
+import MediaPipe
+
 # function to represent the landmarks in vectorized form to input to kNN classifier as features. 
 # function take the 21 landmarks mediapipe produces, translates the wrist as origin
     # scales so the handsize doesn't impact classification, and flattens to vector
@@ -34,6 +36,9 @@ def landmarks_to_features(hand_landmarks, img_shape, use_z = True):
     if not use_z:
         pts = pts[:,:2] 
     return pts.flatten()    #return either 63 pts (w/ z) or 42 pts (w/out z)
+
+
+#Media pipe does takes images, does drawing, and extracts features to input into classifier
 
 
 # X_train: (n_samples, 63), y_train: letter labels (well-lit images only)
