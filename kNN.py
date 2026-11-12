@@ -24,7 +24,7 @@ def landmarks_to_features(hand_landmarks, img_shape, use_z = True):
     pts = np.array([[lm.x, lm.y, lm.z] for lm in hand_landmarks.landmark]) 
 
     pts[:,0] *= img_shape[1]            #scale point height and width by image height and width    
-    pts[:,1] *= img_shape[0]            #necessary to do this b/c we don't have square image. 
+    pts[:,1] *= img_shape[0]            #necessary to do this b/c we want proportionality
     #z remains same scale
 
     pts -= pts[0]                       #make wrist the origin (wrist is pt 0)
