@@ -1,0 +1,27 @@
+<annotation>
+	<folder></folder>
+	<filename>D8_jpg.rf.f1d638e61f2f52fd9ade9ae7f81fbf89.jpg</filename>
+	<path>D8_jpg.rf.f1d638e61f2f52fd9ade9ae7f81fbf89.jpg</path>
+	<source>
+		<database>roboflow.ai</database>
+	</source>
+	<size>
+		<width>1536</width>
+		<height>2048</height>
+		<depth>3</depth>
+	</size>
+	<segmented>0</segmented>
+	<object>
+		<name>D</name>
+		<pose>Unspecified</pose>
+		<truncated>0</truncated>
+		<difficult>0</difficult>
+		<occluded>0</occluded>
+		<bndbox>
+			<xmin>463</xmin>
+			<xmax>937</xmax>
+			<ymin>690</ymin>
+			<ymax>1545</ymax>
+		</bndbox>
+	</object>
+</annotation>

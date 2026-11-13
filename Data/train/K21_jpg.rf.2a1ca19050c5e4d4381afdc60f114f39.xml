@@ -1,0 +1,27 @@
+<annotation>
+	<folder></folder>
+	<filename>K21_jpg.rf.2a1ca19050c5e4d4381afdc60f114f39.jpg</filename>
+	<path>K21_jpg.rf.2a1ca19050c5e4d4381afdc60f114f39.jpg</path>
+	<source>
+		<database>roboflow.ai</database>
+	</source>
+	<size>
+		<width>1536</width>
+		<height>2048</height>
+		<depth>3</depth>
+	</size>
+	<segmented>0</segmented>
+	<object>
+		<name>K</name>
+		<pose>Unspecified</pose>
+		<truncated>0</truncated>
+		<difficult>0</difficult>
+		<occluded>0</occluded>
+		<bndbox>
+			<xmin>228</xmin>
+			<xmax>948</xmax>
+			<ymin>535</ymin>
+			<ymax>1964</ymax>
+		</bndbox>
+	</object>
+</annotation>

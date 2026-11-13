@@ -1,0 +1,27 @@
+<annotation>
+	<folder></folder>
+	<filename>Z19_jpg.rf.cfd2d314c8f2895194cae9b162eb5d98.jpg</filename>
+	<path>Z19_jpg.rf.cfd2d314c8f2895194cae9b162eb5d98.jpg</path>
+	<source>
+		<database>roboflow.ai</database>
+	</source>
+	<size>
+		<width>1536</width>
+		<height>2048</height>
+		<depth>3</depth>
+	</size>
+	<segmented>0</segmented>
+	<object>
+		<name>Z</name>
+		<pose>Unspecified</pose>
+		<truncated>0</truncated>
+		<difficult>0</difficult>
+		<occluded>0</occluded>
+		<bndbox>
+			<xmin>479</xmin>
+			<xmax>1002</xmax>
+			<ymin>1250</ymin>
+			<ymax>1672</ymax>
+		</bndbox>
+	</object>
+</annotation>

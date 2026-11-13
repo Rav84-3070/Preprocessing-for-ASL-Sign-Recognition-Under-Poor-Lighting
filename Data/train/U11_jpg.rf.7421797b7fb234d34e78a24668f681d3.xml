@@ -1,0 +1,27 @@
+<annotation>
+	<folder></folder>
+	<filename>U11_jpg.rf.7421797b7fb234d34e78a24668f681d3.jpg</filename>
+	<path>U11_jpg.rf.7421797b7fb234d34e78a24668f681d3.jpg</path>
+	<source>
+		<database>roboflow.ai</database>
+	</source>
+	<size>
+		<width>1536</width>
+		<height>2048</height>
+		<depth>3</depth>
+	</size>
+	<segmented>0</segmented>
+	<object>
+		<name>U</name>
+		<pose>Unspecified</pose>
+		<truncated>0</truncated>
+		<difficult>0</difficult>
+		<occluded>0</occluded>
+		<bndbox>
+			<xmin>482</xmin>
+			<xmax>877</xmax>
+			<ymin>755</ymin>
+			<ymax>1553</ymax>
+		</bndbox>
+	</object>
+</annotation>

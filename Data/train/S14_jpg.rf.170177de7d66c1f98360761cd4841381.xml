@@ -1,0 +1,27 @@
+<annotation>
+	<folder></folder>
+	<filename>S14_jpg.rf.170177de7d66c1f98360761cd4841381.jpg</filename>
+	<path>S14_jpg.rf.170177de7d66c1f98360761cd4841381.jpg</path>
+	<source>
+		<database>roboflow.ai</database>
+	</source>
+	<size>
+		<width>1536</width>
+		<height>2048</height>
+		<depth>3</depth>
+	</size>
+	<segmented>0</segmented>
+	<object>
+		<name>S</name>
+		<pose>Unspecified</pose>
+		<truncated>0</truncated>
+		<difficult>0</difficult>
+		<occluded>0</occluded>
+		<bndbox>
+			<xmin>376</xmin>
+			<xmax>1353</xmax>
+			<ymin>482</ymin>
+			<ymax>1778</ymax>
+		</bndbox>
+	</object>
+</annotation>
