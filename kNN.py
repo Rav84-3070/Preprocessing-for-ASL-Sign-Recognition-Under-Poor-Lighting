@@ -21,7 +21,7 @@ from sklearn.pipeline import make_pipeline
 def landmarks_to_features(hand_landmarks, img_shape, use_z = True):
 
     #(21, 3) array: each point has x(width), y(height), and z(depth) from origin
-    pts = np.array([[lm.x, lm.y, lm.z] for lm in hand_landmarks.landmark]) 
+    pts = np.array([[lm.x, lm.y, lm.z] for lm in hand_landmarks])
 
     pts[:,0] *= img_shape[1]            #scale point height and width by image height and width    
     pts[:,1] *= img_shape[0]            #necessary to do this b/c we want proportionality
@@ -40,5 +40,6 @@ def landmarks_to_features(hand_landmarks, img_shape, use_z = True):
 knn = make_pipeline(StandardScaler(), KNeighborsClassifier(n_neighbors=3))
 svm = make_pipeline(StandardScaler(), SVC(kernel="rbf", C=10))
 
-knn.fit(X_train, y_train)
-svm.fit(X_train, y_train)
+# Commented out for now b/c these don't exist rn
+# knn.fit(X_train, y_train)
+# svm.fit(X_train, y_train)
