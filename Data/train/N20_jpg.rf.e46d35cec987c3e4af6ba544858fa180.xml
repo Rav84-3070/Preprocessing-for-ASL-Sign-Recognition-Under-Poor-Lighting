@@ -1,0 +1,27 @@
+<annotation>
+	<folder></folder>
+	<filename>N20_jpg.rf.e46d35cec987c3e4af6ba544858fa180.jpg</filename>
+	<path>N20_jpg.rf.e46d35cec987c3e4af6ba544858fa180.jpg</path>
+	<source>
+		<database>roboflow.ai</database>
+	</source>
+	<size>
+		<width>1536</width>
+		<height>2048</height>
+		<depth>3</depth>
+	</size>
+	<segmented>0</segmented>
+	<object>
+		<name>N</name>
+		<pose>Unspecified</pose>
+		<truncated>0</truncated>
+		<difficult>0</difficult>
+		<occluded>0</occluded>
+		<bndbox>
+			<xmin>425</xmin>
+			<xmax>1023</xmax>
+			<ymin>711</ymin>
+			<ymax>1368</ymax>
+		</bndbox>
+	</object>
+</annotation>

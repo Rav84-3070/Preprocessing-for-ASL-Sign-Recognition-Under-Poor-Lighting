@@ -1,0 +1,27 @@
+<annotation>
+	<folder></folder>
+	<filename>X4_jpg.rf.1ef4f2ab80ed603c945be8e18a96642c.jpg</filename>
+	<path>X4_jpg.rf.1ef4f2ab80ed603c945be8e18a96642c.jpg</path>
+	<source>
+		<database>roboflow.ai</database>
+	</source>
+	<size>
+		<width>1536</width>
+		<height>2048</height>
+		<depth>3</depth>
+	</size>
+	<segmented>0</segmented>
+	<object>
+		<name>X</name>
+		<pose>Unspecified</pose>
+		<truncated>0</truncated>
+		<difficult>0</difficult>
+		<occluded>0</occluded>
+		<bndbox>
+			<xmin>171</xmin>
+			<xmax>916</xmax>
+			<ymin>695</ymin>
+			<ymax>1838</ymax>
+		</bndbox>
+	</object>
+</annotation>

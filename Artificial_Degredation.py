@@ -19,13 +19,7 @@ cv2.imwrite("sign_degraded.jpg", cv2.cvtColor(degraded, cv2.COLOR_RGB2BGR))
 
 
 
-
-
-
-
-
-
-
+import cv2
 
 
 

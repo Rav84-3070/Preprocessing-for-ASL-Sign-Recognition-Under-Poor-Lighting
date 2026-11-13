@@ -1,0 +1,27 @@
+<annotation>
+	<folder></folder>
+	<filename>H22_jpg.rf.b0a4372de34fe6c155d548957b90a206.jpg</filename>
+	<path>H22_jpg.rf.b0a4372de34fe6c155d548957b90a206.jpg</path>
+	<source>
+		<database>roboflow.ai</database>
+	</source>
+	<size>
+		<width>1536</width>
+		<height>2048</height>
+		<depth>3</depth>
+	</size>
+	<segmented>0</segmented>
+	<object>
+		<name>H</name>
+		<pose>Unspecified</pose>
+		<truncated>0</truncated>
+		<difficult>0</difficult>
+		<occluded>0</occluded>
+		<bndbox>
+			<xmin>411</xmin>
+			<xmax>1297</xmax>
+			<ymin>898</ymin>
+			<ymax>1389</ymax>
+		</bndbox>
+	</object>
+</annotation>

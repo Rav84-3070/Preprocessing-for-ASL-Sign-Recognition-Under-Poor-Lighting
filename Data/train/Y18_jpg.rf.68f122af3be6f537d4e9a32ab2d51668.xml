@@ -1,0 +1,27 @@
+<annotation>
+	<folder></folder>
+	<filename>Y18_jpg.rf.68f122af3be6f537d4e9a32ab2d51668.jpg</filename>
+	<path>Y18_jpg.rf.68f122af3be6f537d4e9a32ab2d51668.jpg</path>
+	<source>
+		<database>roboflow.ai</database>
+	</source>
+	<size>
+		<width>1536</width>
+		<height>2048</height>
+		<depth>3</depth>
+	</size>
+	<segmented>0</segmented>
+	<object>
+		<name>Y</name>
+		<pose>Unspecified</pose>
+		<truncated>0</truncated>
+		<difficult>0</difficult>
+		<occluded>0</occluded>
+		<bndbox>
+			<xmin>91</xmin>
+			<xmax>1251</xmax>
+			<ymin>333</ymin>
+			<ymax>1350</ymax>
+		</bndbox>
+	</object>
+</annotation>

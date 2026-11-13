@@ -1,0 +1,27 @@
+<annotation>
+	<folder></folder>
+	<filename>X8_jpg.rf.44fd9021c5230c451824b78e6055d02a.jpg</filename>
+	<path>X8_jpg.rf.44fd9021c5230c451824b78e6055d02a.jpg</path>
+	<source>
+		<database>roboflow.ai</database>
+	</source>
+	<size>
+		<width>1536</width>
+		<height>2048</height>
+		<depth>3</depth>
+	</size>
+	<segmented>0</segmented>
+	<object>
+		<name>X</name>
+		<pose>Unspecified</pose>
+		<truncated>0</truncated>
+		<difficult>0</difficult>
+		<occluded>0</occluded>
+		<bndbox>
+			<xmin>392</xmin>
+			<xmax>986</xmax>
+			<ymin>741</ymin>
+			<ymax>1616</ymax>
+		</bndbox>
+	</object>
+</annotation>

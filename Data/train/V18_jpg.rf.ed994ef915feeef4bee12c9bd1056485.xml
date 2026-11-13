@@ -1,0 +1,27 @@
+<annotation>
+	<folder></folder>
+	<filename>V18_jpg.rf.ed994ef915feeef4bee12c9bd1056485.jpg</filename>
+	<path>V18_jpg.rf.ed994ef915feeef4bee12c9bd1056485.jpg</path>
+	<source>
+		<database>roboflow.ai</database>
+	</source>
+	<size>
+		<width>1536</width>
+		<height>2048</height>
+		<depth>3</depth>
+	</size>
+	<segmented>0</segmented>
+	<object>
+		<name>V</name>
+		<pose>Unspecified</pose>
+		<truncated>0</truncated>
+		<difficult>0</difficult>
+		<occluded>0</occluded>
+		<bndbox>
+			<xmin>484</xmin>
+			<xmax>1017</xmax>
+			<ymin>664</ymin>
+			<ymax>1666</ymax>
+		</bndbox>
+	</object>
+</annotation>

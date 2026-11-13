@@ -1,0 +1,27 @@
+<annotation>
+	<folder></folder>
+	<filename>X19_jpg.rf.424d06c3a46692d27557cc38083f4798.jpg</filename>
+	<path>X19_jpg.rf.424d06c3a46692d27557cc38083f4798.jpg</path>
+	<source>
+		<database>roboflow.ai</database>
+	</source>
+	<size>
+		<width>1536</width>
+		<height>2048</height>
+		<depth>3</depth>
+	</size>
+	<segmented>0</segmented>
+	<object>
+		<name>X</name>
+		<pose>Unspecified</pose>
+		<truncated>0</truncated>
+		<difficult>0</difficult>
+		<occluded>0</occluded>
+		<bndbox>
+			<xmin>372</xmin>
+			<xmax>925</xmax>
+			<ymin>828</ymin>
+			<ymax>1610</ymax>
+		</bndbox>
+	</object>
+</annotation>

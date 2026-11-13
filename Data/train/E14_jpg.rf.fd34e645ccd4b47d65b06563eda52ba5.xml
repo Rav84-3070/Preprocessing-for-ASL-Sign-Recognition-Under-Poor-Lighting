@@ -1,0 +1,27 @@
+<annotation>
+	<folder></folder>
+	<filename>E14_jpg.rf.fd34e645ccd4b47d65b06563eda52ba5.jpg</filename>
+	<path>E14_jpg.rf.fd34e645ccd4b47d65b06563eda52ba5.jpg</path>
+	<source>
+		<database>roboflow.ai</database>
+	</source>
+	<size>
+		<width>1536</width>
+		<height>2048</height>
+		<depth>3</depth>
+	</size>
+	<segmented>0</segmented>
+	<object>
+		<name>E</name>
+		<pose>Unspecified</pose>
+		<truncated>0</truncated>
+		<difficult>0</difficult>
+		<occluded>0</occluded>
+		<bndbox>
+			<xmin>212</xmin>
+			<xmax>1161</xmax>
+			<ymin>597</ymin>
+			<ymax>1616</ymax>
+		</bndbox>
+	</object>
+</annotation>

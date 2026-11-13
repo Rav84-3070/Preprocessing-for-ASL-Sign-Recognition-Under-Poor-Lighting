@@ -1,0 +1,27 @@
+<annotation>
+	<folder></folder>
+	<filename>U5_jpg.rf.0e35bbe2126c46e97a41185a4ba57066.jpg</filename>
+	<path>U5_jpg.rf.0e35bbe2126c46e97a41185a4ba57066.jpg</path>
+	<source>
+		<database>roboflow.ai</database>
+	</source>
+	<size>
+		<width>1536</width>
+		<height>2048</height>
+		<depth>3</depth>
+	</size>
+	<segmented>0</segmented>
+	<object>
+		<name>U</name>
+		<pose>Unspecified</pose>
+		<truncated>0</truncated>
+		<difficult>0</difficult>
+		<occluded>0</occluded>
+		<bndbox>
+			<xmin>572</xmin>
+			<xmax>1317</xmax>
+			<ymin>378</ymin>
+			<ymax>1620</ymax>
+		</bndbox>
+	</object>
+</annotation>

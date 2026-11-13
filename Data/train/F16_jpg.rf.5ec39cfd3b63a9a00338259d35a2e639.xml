@@ -1,0 +1,27 @@
+<annotation>
+	<folder></folder>
+	<filename>F16_jpg.rf.5ec39cfd3b63a9a00338259d35a2e639.jpg</filename>
+	<path>F16_jpg.rf.5ec39cfd3b63a9a00338259d35a2e639.jpg</path>
+	<source>
+		<database>roboflow.ai</database>
+	</source>
+	<size>
+		<width>1536</width>
+		<height>2048</height>
+		<depth>3</depth>
+	</size>
+	<segmented>0</segmented>
+	<object>
+		<name>F</name>
+		<pose>Unspecified</pose>
+		<truncated>0</truncated>
+		<difficult>0</difficult>
+		<occluded>0</occluded>
+		<bndbox>
+			<xmin>400</xmin>
+			<xmax>1078</xmax>
+			<ymin>428</ymin>
+			<ymax>1489</ymax>
+		</bndbox>
+	</object>
+</annotation>

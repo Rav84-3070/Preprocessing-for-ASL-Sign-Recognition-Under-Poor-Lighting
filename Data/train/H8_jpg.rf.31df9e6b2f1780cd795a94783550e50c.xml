@@ -1,0 +1,27 @@
+<annotation>
+	<folder></folder>
+	<filename>H8_jpg.rf.31df9e6b2f1780cd795a94783550e50c.jpg</filename>
+	<path>H8_jpg.rf.31df9e6b2f1780cd795a94783550e50c.jpg</path>
+	<source>
+		<database>roboflow.ai</database>
+	</source>
+	<size>
+		<width>1536</width>
+		<height>2048</height>
+		<depth>3</depth>
+	</size>
+	<segmented>0</segmented>
+	<object>
+		<name>H</name>
+		<pose>Unspecified</pose>
+		<truncated>0</truncated>
+		<difficult>0</difficult>
+		<occluded>0</occluded>
+		<bndbox>
+			<xmin>126</xmin>
+			<xmax>1409</xmax>
+			<ymin>895</ymin>
+			<ymax>1653</ymax>
+		</bndbox>
+	</object>
+</annotation>

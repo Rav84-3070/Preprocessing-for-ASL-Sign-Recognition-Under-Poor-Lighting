@@ -1,0 +1,27 @@
+<annotation>
+	<folder></folder>
+	<filename>W13_jpg.rf.b23ae6f74abcdad702fe22a1db7e99d1.jpg</filename>
+	<path>W13_jpg.rf.b23ae6f74abcdad702fe22a1db7e99d1.jpg</path>
+	<source>
+		<database>roboflow.ai</database>
+	</source>
+	<size>
+		<width>1536</width>
+		<height>2048</height>
+		<depth>3</depth>
+	</size>
+	<segmented>0</segmented>
+	<object>
+		<name>W</name>
+		<pose>Unspecified</pose>
+		<truncated>0</truncated>
+		<difficult>0</difficult>
+		<occluded>0</occluded>
+		<bndbox>
+			<xmin>478</xmin>
+			<xmax>1180</xmax>
+			<ymin>382</ymin>
+			<ymax>1764</ymax>
+		</bndbox>
+	</object>
+</annotation>
