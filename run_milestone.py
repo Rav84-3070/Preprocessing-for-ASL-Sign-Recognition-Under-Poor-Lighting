@@ -50,7 +50,7 @@ def evaluate(test, transform):
 
 
 if __name__ == "__main__":
-    # Train on clean, well-lit images only (from Ryan's file!)
+    # Train on clean, well-lit images only (functions from Ryan's file)
     X, y = [], []
     for img, label in load(TRAIN_DIR):
         lms = get_landmarks(img)
