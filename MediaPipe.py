@@ -1,59 +1,45 @@
-import os
-import urllib.request
+import os, urllib.request
+import cv2, numpy as np
 import mediapipe as mp
 from mediapipe.tasks import python
 from mediapipe.tasks.python import vision
 
-def get_42_normalized_features(hand_landmarks):
-    # Extract the 21 (x, y) coordinates
-    coords = [[lm.x, lm.y] for lm in hand_landmarks]
+HERE = os.path.dirname(os.path.abspath(__file__))
+MODEL_PATH = os.path.join(HERE, "hand_landmarker.task")
 
-    # Convert to wrist-relative coordinates (landmark 0 is the wrist)
-    wrist_x, wrist_y = coords[0][0], coords[0][1]
-    relative_coords = [[x - wrist_x, y - wrist_y] for x, y in coords]
-
-    # Flatten into a single list of 42 numbers
-    flattened = [val for pair in relative_coords for val in pair]
-
-    # Normalize values to [-1, 1] range
-    max_val = max(map(abs, flattened))
-    if max_val != 0:
-        flattened = [val / max_val for val in flattened]
-
-    return flattened
-
-# Set up file paths
-script_dir = os.path.dirname(os.path.abspath(__file__))
-image_path = os.path.join(script_dir, "image.jpg")
-model_path = os.path.join(script_dir, "hand_landmarker.task")
-
-# Download the model once if missing
-if not os.path.exists(model_path):
-    print("Downloading hand landmarker model...")
-    model_url = (
+if not os.path.exists(MODEL_PATH):
+    urllib.request.urlretrieve(
         "https://storage.googleapis.com/mediapipe-models/"
-        "hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"
-    )
-    urllib.request.urlretrieve(model_url, model_path)
+        "hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task", MODEL_PATH)
 
-if not os.path.exists(image_path):
-    raise SystemExit("Put a photo with a visible hand in this folder and name it image.jpg")
+_detector = vision.HandLandmarker.create_from_options(
+    vision.HandLandmarkerOptions(
+        base_options=python.BaseOptions(model_asset_path=MODEL_PATH), num_hands=1))
 
-# Initialize HandLandmarker (set num_hands=1 for single-symbol classification)
-base_options = python.BaseOptions(model_asset_path=model_path)
-options = vision.HandLandmarkerOptions(base_options=base_options, num_hands=1)
-detector = vision.HandLandmarker.create_from_options(options)
+def detect(bgr):
+    rgb = np.ascontiguousarray(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB))
+    return _detector.detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb))
 
-# Load image and detect landmarks
-image = mp.Image.create_from_file(image_path)
-detection_result = detector.detect(image)
+def get_landmarks(bgr):
+    """21 landmarks, or None if no hand found."""
+    r = detect(bgr)
+    return r.hand_landmarks[0] if r.hand_landmarks else None
 
-# Extract and output the 42 numbers
-if detection_result.hand_landmarks:
-    hand_landmarks = detection_result.hand_landmarks[0]
-    features_42 = get_42_normalized_features(hand_landmarks)
-    
-    print(f"Total numbers: {len(features_42)}")
-    print(features_42)
-else:
-    print("No hands detected in image.jpg.")
+_hands = mp.tasks.vision.HandLandmarksConnections
+_draw = mp.tasks.vision.drawing_utils
+_styles = mp.tasks.vision.drawing_styles
+
+def draw_landmarks(bgr):
+    """Returns (RGB image with landmarks drawn, whether a hand was found)."""
+    out = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+    r = detect(bgr)
+    for lms in r.hand_landmarks:
+        _draw.draw_landmarks(out, lms, _hands.HAND_CONNECTIONS,
+                             _styles.get_default_hand_landmarks_style(),
+                             _styles.get_default_hand_connections_style())
+    return out, bool(r.hand_landmarks)
+
+if __name__ == "__main__":      # only runs when you press Run on this file
+    img = cv2.imread(os.path.join(HERE, "image.jpg"))
+    vis, found = draw_landmarks(img)
+    print("Hand found" if found else "No hand found")
