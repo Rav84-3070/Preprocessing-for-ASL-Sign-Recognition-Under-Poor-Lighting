@@ -1,0 +1,27 @@
+<annotation>
+	<folder></folder>
+	<filename>R7_jpg.rf.c806a80d7d5801c3b0204f1d7b1d98e3.jpg</filename>
+	<path>R7_jpg.rf.c806a80d7d5801c3b0204f1d7b1d98e3.jpg</path>
+	<source>
+		<database>roboflow.ai</database>
+	</source>
+	<size>
+		<width>1536</width>
+		<height>2048</height>
+		<depth>3</depth>
+	</size>
+	<segmented>0</segmented>
+	<object>
+		<name>R</name>
+		<pose>Unspecified</pose>
+		<truncated>0</truncated>
+		<difficult>0</difficult>
+		<occluded>0</occluded>
+		<bndbox>
+			<xmin>673</xmin>
+			<xmax>1286</xmax>
+			<ymin>665</ymin>
+			<ymax>1748</ymax>
+		</bndbox>
+	</object>
+</annotation>

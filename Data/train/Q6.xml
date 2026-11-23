@@ -1,0 +1,27 @@
+<annotation>
+	<folder></folder>
+	<filename>Q6_jpg.rf.674890e8c06f7c270e96bb653be00727.jpg</filename>
+	<path>Q6_jpg.rf.674890e8c06f7c270e96bb653be00727.jpg</path>
+	<source>
+		<database>roboflow.ai</database>
+	</source>
+	<size>
+		<width>1536</width>
+		<height>2048</height>
+		<depth>3</depth>
+	</size>
+	<segmented>0</segmented>
+	<object>
+		<name>Q</name>
+		<pose>Unspecified</pose>
+		<truncated>0</truncated>
+		<difficult>0</difficult>
+		<occluded>0</occluded>
+		<bndbox>
+			<xmin>2</xmin>
+			<xmax>1011</xmax>
+			<ymin>452</ymin>
+			<ymax>1695</ymax>
+		</bndbox>
+	</object>
+</annotation>

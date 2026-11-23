@@ -1,0 +1,27 @@
+<annotation>
+	<folder></folder>
+	<filename>N4_jpg.rf.de18ec21132585f4bea3f71b81afc8c5.jpg</filename>
+	<path>N4_jpg.rf.de18ec21132585f4bea3f71b81afc8c5.jpg</path>
+	<source>
+		<database>roboflow.ai</database>
+	</source>
+	<size>
+		<width>1536</width>
+		<height>2048</height>
+		<depth>3</depth>
+	</size>
+	<segmented>0</segmented>
+	<object>
+		<name>N</name>
+		<pose>Unspecified</pose>
+		<truncated>0</truncated>
+		<difficult>0</difficult>
+		<occluded>0</occluded>
+		<bndbox>
+			<xmin>195</xmin>
+			<xmax>957</xmax>
+			<ymin>618</ymin>
+			<ymax>1699</ymax>
+		</bndbox>
+	</object>
+</annotation>

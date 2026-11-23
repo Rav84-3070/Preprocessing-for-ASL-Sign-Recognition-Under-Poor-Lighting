@@ -1,0 +1,27 @@
+<annotation>
+	<folder></folder>
+	<filename>J30_jpg.rf.776f140c4ed38ff2dc9b9b913c5a2153.jpg</filename>
+	<path>J30_jpg.rf.776f140c4ed38ff2dc9b9b913c5a2153.jpg</path>
+	<source>
+		<database>roboflow.ai</database>
+	</source>
+	<size>
+		<width>1536</width>
+		<height>2048</height>
+		<depth>3</depth>
+	</size>
+	<segmented>0</segmented>
+	<object>
+		<name>J</name>
+		<pose>Unspecified</pose>
+		<truncated>0</truncated>
+		<difficult>0</difficult>
+		<occluded>0</occluded>
+		<bndbox>
+			<xmin>496</xmin>
+			<xmax>951</xmax>
+			<ymin>1046</ymin>
+			<ymax>1680</ymax>
+		</bndbox>
+	</object>
+</annotation>

@@ -1,0 +1,27 @@
+<annotation>
+	<folder></folder>
+	<filename>G7_jpg.rf.5f474c6fd65cc2ea1638c4baac295112.jpg</filename>
+	<path>G7_jpg.rf.5f474c6fd65cc2ea1638c4baac295112.jpg</path>
+	<source>
+		<database>roboflow.ai</database>
+	</source>
+	<size>
+		<width>1536</width>
+		<height>2048</height>
+		<depth>3</depth>
+	</size>
+	<segmented>0</segmented>
+	<object>
+		<name>G</name>
+		<pose>Unspecified</pose>
+		<truncated>0</truncated>
+		<difficult>0</difficult>
+		<occluded>0</occluded>
+		<bndbox>
+			<xmin>172</xmin>
+			<xmax>1397</xmax>
+			<ymin>773</ymin>
+			<ymax>1558</ymax>
+		</bndbox>
+	</object>
+</annotation>

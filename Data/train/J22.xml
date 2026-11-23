@@ -1,0 +1,27 @@
+<annotation>
+	<folder></folder>
+	<filename>J22_jpg.rf.2b8399b66574dbd967c516d6b090cab7.jpg</filename>
+	<path>J22_jpg.rf.2b8399b66574dbd967c516d6b090cab7.jpg</path>
+	<source>
+		<database>roboflow.ai</database>
+	</source>
+	<size>
+		<width>1536</width>
+		<height>2048</height>
+		<depth>3</depth>
+	</size>
+	<segmented>0</segmented>
+	<object>
+		<name>J</name>
+		<pose>Unspecified</pose>
+		<truncated>0</truncated>
+		<difficult>0</difficult>
+		<occluded>0</occluded>
+		<bndbox>
+			<xmin>177</xmin>
+			<xmax>1254</xmax>
+			<ymin>321</ymin>
+			<ymax>1249</ymax>
+		</bndbox>
+	</object>
+</annotation>

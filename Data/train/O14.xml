@@ -1,0 +1,27 @@
+<annotation>
+	<folder></folder>
+	<filename>O14_jpg.rf.6acd44ac9d549f552e1e26e3eb93e065.jpg</filename>
+	<path>O14_jpg.rf.6acd44ac9d549f552e1e26e3eb93e065.jpg</path>
+	<source>
+		<database>roboflow.ai</database>
+	</source>
+	<size>
+		<width>1536</width>
+		<height>2048</height>
+		<depth>3</depth>
+	</size>
+	<segmented>0</segmented>
+	<object>
+		<name>O</name>
+		<pose>Unspecified</pose>
+		<truncated>0</truncated>
+		<difficult>0</difficult>
+		<occluded>0</occluded>
+		<bndbox>
+			<xmin>329</xmin>
+			<xmax>1154</xmax>
+			<ymin>550</ymin>
+			<ymax>1508</ymax>
+		</bndbox>
+	</object>
+</annotation>

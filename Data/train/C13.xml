@@ -1,0 +1,27 @@
+<annotation>
+	<folder></folder>
+	<filename>C13_jpg.rf.4df67e0647134126660ce99977d0d759.jpg</filename>
+	<path>C13_jpg.rf.4df67e0647134126660ce99977d0d759.jpg</path>
+	<source>
+		<database>roboflow.ai</database>
+	</source>
+	<size>
+		<width>1536</width>
+		<height>2048</height>
+		<depth>3</depth>
+	</size>
+	<segmented>0</segmented>
+	<object>
+		<name>C</name>
+		<pose>Unspecified</pose>
+		<truncated>0</truncated>
+		<difficult>0</difficult>
+		<occluded>0</occluded>
+		<bndbox>
+			<xmin>316</xmin>
+			<xmax>1536</xmax>
+			<ymin>278</ymin>
+			<ymax>1898</ymax>
+		</bndbox>
+	</object>
+</annotation>

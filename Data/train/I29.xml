@@ -1,0 +1,27 @@
+<annotation>
+	<folder></folder>
+	<filename>I29_jpg.rf.1d44aaae72e8dc8646bfde532cf81706.jpg</filename>
+	<path>I29_jpg.rf.1d44aaae72e8dc8646bfde532cf81706.jpg</path>
+	<source>
+		<database>roboflow.ai</database>
+	</source>
+	<size>
+		<width>1536</width>
+		<height>2048</height>
+		<depth>3</depth>
+	</size>
+	<segmented>0</segmented>
+	<object>
+		<name>I</name>
+		<pose>Unspecified</pose>
+		<truncated>0</truncated>
+		<difficult>0</difficult>
+		<occluded>0</occluded>
+		<bndbox>
+			<xmin>378</xmin>
+			<xmax>1193</xmax>
+			<ymin>555</ymin>
+			<ymax>1332</ymax>
+		</bndbox>
+	</object>
+</annotation>
