@@ -6,6 +6,12 @@ Creation Date: 11/11/2026
 
 import numpy as np
 
+import os
+import urllib.request
+import mediapipe as mp
+from mediapipe.tasks import python
+from mediapipe.tasks.python import vision
+
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.svm import SVC
 from sklearn.preprocessing import StandardScaler
@@ -38,7 +44,7 @@ def landmarks_to_features(hand_landmarks, img_shape, use_z = True):
     return pts.flatten()    #return either 63 pts (w/ z) or 42 pts (w/out z)
 
 
-#Media pipe does takes images, does drawing, and extracts features to input into classifier
+#Media pipe takes images, does drawing, and extracts features to input into classifier
 
 
 # X_train: (n_samples, 63), y_train: letter labels (well-lit images only)
