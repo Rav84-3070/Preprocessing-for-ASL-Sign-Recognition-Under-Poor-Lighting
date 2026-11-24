@@ -6,18 +6,11 @@ Creation Date: 11/11/2026
 
 import numpy as np
 
-import os
-import urllib.request
-import mediapipe as mp
-from mediapipe.tasks import python
-from mediapipe.tasks.python import vision
-
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.svm import SVC
 from sklearn.preprocessing import StandardScaler
 from sklearn.pipeline import make_pipeline
-
-import MediaPipe
+from scipy.spatial.distance import pdist
 
 # function to represent the landmarks in vectorized form to input to kNN classifier as features. 
 # function take the 21 landmarks mediapipe produces, translates the wrist as origin
@@ -33,15 +26,23 @@ def landmarks_to_features(hand_landmarks, img_shape, use_z = True):
 
     pts[:,0] *= img_shape[1]            #scale point height and width by image height and width    
     pts[:,1] *= img_shape[0]            #necessary to do this b/c we want proportionality
+    pts[:,2] *= img_shape[1]            #scale z same as other dimensions
     #z remains same scale
 
-    pts -= pts[0]                       #make wrist the origin (wrist is pt 0)
+    #got rid of origin at wrist since is wasted the features at that landmark (constant 0)
+    v = pts[9, :2]  
+    a = -np.pi/2 - np.arctan2(v[1], v[0])
+    R = np.array([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]])
+    pts[:, :2] = pts[:, :2] @ R.T
+
     scale = np.linalg.norm(pts[9, :2])  #get scale (this is distance from wrist to middle finger - palm size)
     pts /= (scale + 1e-8)               #scale each point
 
     if not use_z:
         pts = pts[:,:2] 
-    return pts.flatten()    #return either 63 pts (w/ z) or 42 pts (w/out z)
+
+    feats = pdist(pts)          #added joint angles
+    return feats.flatten()      #return either 63 pts (w/ z) or 42 pts (w/out z)
 
 
 #Media pipe takes images, does drawing, and extracts features to input into classifier

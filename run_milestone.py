@@ -4,6 +4,10 @@ import numpy as np
 import cv2
 import matplotlib.pyplot as plt
 
+from sklearn.model_selection import GridSearchCV
+from sklearn.model_selection import cross_val_predict, StratifiedKFold
+from sklearn.metrics import ConfusionMatrixDisplay
+
 from hand import get_landmarks, draw_landmarks               # MediaPipe wrapper
 from kNN import landmarks_to_features, knn                   # kNN classifier
 
@@ -58,6 +62,15 @@ if __name__ == "__main__":
             X.append(landmarks_to_features(lms, img.shape))
             y.append(label)
     print(f"Trained on {len(X)} images, classes: {sorted(set(y))}")
+
+    # This line caches the features, since mediapipe take a long time, this is handy for
+        # retraining a classifier w/out the slow portion of mediapipe
+        # note - this saves as features, not landmarks
+        # saves to .npz file, which you can load with : 
+            # data = np.load("train_feats.npz")
+            # X, y = data["X"], data["y"] 
+    np.savez("train_feats.npz", X=np.array(X), y=np.array(y))
+
     knn.fit(np.array(X), y)
 
     # Test: original vs darkened and track hand detection and accuracy
@@ -65,6 +78,10 @@ if __name__ == "__main__":
     for name, fn in [("original", lambda im: im), ("darkened", darken)]:
         det, acc = evaluate(test, fn)
         print(f"{name:9s} detection rate: {det:.0%}   accuracy: {acc:.0%}   ({len(test)} images)")
+
+    #printing a confusion matrix to show where classifier gets confused
+    pred = cross_val_predict(knn, X, y, cv=StratifiedKFold(5, shuffle=True, random_state=0))
+    ConfusionMatrixDisplay.from_predictions(y, pred, xticks_rotation=90)
 
     # Figure: first test image, original vs darkened, with MediaPipe landmarks
     original = test[0][0]
