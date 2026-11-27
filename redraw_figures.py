@@ -16,10 +16,11 @@ E.redraw_story_figures(out_dir=RUN / "stories", cache_dir=CACHE, per_cat=1, tags
 # E.redraw_story_figures(out_dir=RUN / "stories", cache_dir=CACHE, per_cat=2, tags=["gamma 3.0 dark"])
 
 # ---- degradation sweep: reprint the tables and redraw the curves ----
-sweep = E.load_pickle(CACHE / "sweep_results.pkl")
-if sweep:
-    E.print_sweep(sweep)
-    E.plot_sweep(sweep, RUN / "degradation_sweep.png")
+for suffix in ("", "_test"):          # "" = validation sweep, "_test" = SWEEP_SET = "test"
+    sweep = E.load_pickle(CACHE / f"sweep_results{suffix}.pkl")
+    if sweep:
+        E.print_sweep(sweep)
+        E.plot_sweep(sweep, RUN / f"degradation_sweep{suffix}.png")
 
 # ---- CLAHE settings sweep: reprint the table and redraw the heat maps ----
 clahe = E.load_pickle(CACHE / "clahe_sweep.pkl")
@@ -28,8 +29,11 @@ if clahe:
     E.plot_clahe_sweep(clahe, RUN, "acc")
     E.plot_clahe_sweep(clahe, RUN, "det")
 
-# ---- own figures: the raw saved data ----
-# cache = E.load_story_cache(CACHE)   # {"gamma 3.0 dark": [record, ...], ...}
-# rec = cache["gamma 3.0 dark"][0]    # rec["method"], rec["name"], rec["label"], rec["pred"],
-#                                     # rec["correct"], rec["iou"], rec["landmarks"], rec["thumb"], ...
-# results/<classifier>/cache/story_records.csv has the same table (without landmarks) for Excel or pandas.
+# ---- final test-set comparison: reprint the table and redraw the bars ----
+final = E.load_pickle(CACHE / "final_results.pkl")
+if final:
+    E.print_final(final["results"], final["clahe"])
+    E.print_primary(final["results"])
+    E.print_shadow_analysis(final["results"])
+    E.plot_final(final["results"], RUN / "final_comparison.png", final["clahe"])
+    E.plot_shadow_analysis(final["results"], RUN / "final_shadow_analysis.png", final["clahe"])
