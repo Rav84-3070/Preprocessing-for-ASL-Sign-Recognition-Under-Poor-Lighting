@@ -1,0 +1,27 @@
+<annotation>
+	<folder></folder>
+	<filename>P8_jpg.rf.14a2e9fc833871f33846c7bd8a0db058.jpg</filename>
+	<path>P8_jpg.rf.14a2e9fc833871f33846c7bd8a0db058.jpg</path>
+	<source>
+		<database>roboflow.ai</database>
+	</source>
+	<size>
+		<width>1536</width>
+		<height>2048</height>
+		<depth>3</depth>
+	</size>
+	<segmented>0</segmented>
+	<object>
+		<name>P</name>
+		<pose>Unspecified</pose>
+		<truncated>0</truncated>
+		<difficult>0</difficult>
+		<occluded>0</occluded>
+		<bndbox>
+			<xmin>342</xmin>
+			<xmax>1372</xmax>
+			<ymin>1073</ymin>
+			<ymax>1679</ymax>
+		</bndbox>
+	</object>
+</annotation>

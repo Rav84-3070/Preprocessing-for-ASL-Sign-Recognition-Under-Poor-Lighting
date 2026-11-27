@@ -1,0 +1,27 @@
+<annotation>
+	<folder></folder>
+	<filename>D17_jpg.rf.dd4e105b7e21ab3118cf0ce86633c359.jpg</filename>
+	<path>D17_jpg.rf.dd4e105b7e21ab3118cf0ce86633c359.jpg</path>
+	<source>
+		<database>roboflow.ai</database>
+	</source>
+	<size>
+		<width>1536</width>
+		<height>2048</height>
+		<depth>3</depth>
+	</size>
+	<segmented>0</segmented>
+	<object>
+		<name>D</name>
+		<pose>Unspecified</pose>
+		<truncated>0</truncated>
+		<difficult>0</difficult>
+		<occluded>0</occluded>
+		<bndbox>
+			<xmin>292</xmin>
+			<xmax>1293</xmax>
+			<ymin>388</ymin>
+			<ymax>2010</ymax>
+		</bndbox>
+	</object>
+</annotation>

@@ -1,0 +1,27 @@
+<annotation>
+	<folder></folder>
+	<filename>M6_jpg.rf.901a39a93c3979d0f35293477eebd4bd.jpg</filename>
+	<path>M6_jpg.rf.901a39a93c3979d0f35293477eebd4bd.jpg</path>
+	<source>
+		<database>roboflow.ai</database>
+	</source>
+	<size>
+		<width>1536</width>
+		<height>2048</height>
+		<depth>3</depth>
+	</size>
+	<segmented>0</segmented>
+	<object>
+		<name>M</name>
+		<pose>Unspecified</pose>
+		<truncated>0</truncated>
+		<difficult>0</difficult>
+		<occluded>0</occluded>
+		<bndbox>
+			<xmin>416</xmin>
+			<xmax>973</xmax>
+			<ymin>737</ymin>
+			<ymax>1414</ymax>
+		</bndbox>
+	</object>
+</annotation>

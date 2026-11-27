@@ -1,0 +1,27 @@
+<annotation>
+	<folder></folder>
+	<filename>A3_jpg.rf.9067f940effa67b93d38fdcf53770055.jpg</filename>
+	<path>A3_jpg.rf.9067f940effa67b93d38fdcf53770055.jpg</path>
+	<source>
+		<database>roboflow.ai</database>
+	</source>
+	<size>
+		<width>1536</width>
+		<height>2048</height>
+		<depth>3</depth>
+	</size>
+	<segmented>0</segmented>
+	<object>
+		<name>A</name>
+		<pose>Unspecified</pose>
+		<truncated>0</truncated>
+		<difficult>0</difficult>
+		<occluded>0</occluded>
+		<bndbox>
+			<xmin>163</xmin>
+			<xmax>1169</xmax>
+			<ymin>514</ymin>
+			<ymax>1653</ymax>
+		</bndbox>
+	</object>
+</annotation>
