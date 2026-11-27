@@ -30,6 +30,7 @@ RUN_SWEEP = True                 # the sweeps are slow; set False to skip them
 SWEEP_STRIDE = 2                 # 2 = use every other validation image (faster)
 OTSU_SWEEP_AT = ("gamma", 3.0)   # degradation used for tuning the Otsu settings
 
+
 RUN_STORIES = True               # make the example figures (trains the classifier if the sweeps didn't)
 STORY_PER_CAT = 1                # examples per category in each story figure
 CACHE_DIR = OUT_DIR / "cache"      # saved results and key images, so figures can be redrawn
@@ -323,15 +324,23 @@ def gamma_degrade(img, gamma):
     return (255 * (img / 255.0) ** gamma).astype(np.uint8)
 
 
-def shade_degrade(img, strength):
-    """Darkens the left edge by `strength` (0-1), fading to no change at the right edge."""
-    ramp = np.linspace(1 - strength, 1, img.shape[1])[None, :, None]
+def shade_degrade(img, strength, reach=1.0):                          ########################### CHANGED: new `reach` setting
+    """Darkens the left edge by `strength` (0-1), fading to no change at the right edge.
+    reach = 1 is a straight fade (the old behaviour). reach > 1 pushes the shadow further
+    across the image so it lands on the hand, e.g. strength 0.9 with reach 3 leaves the
+    middle of the image at about 30% brightness."""
+    w = img.shape[1]
+    if reach == 1.0:
+        ramp = np.linspace(1 - strength, 1, w)[None, :, None]
+    else:                                                           
+        x = np.linspace(0, 1, w)
+        ramp = (1 - strength * (1 - x) ** (1 / reach))[None, :, None]
     return (img * ramp).astype(np.uint8)
 
 
 DEGRADATIONS = {                       # family: (function, intensity levels)
     "gamma": (gamma_degrade, [0.3, 0.5, 0.7, 1.0, 1.5, 2.0, 3.0, 4.0]),
-    "shade": (shade_degrade, [0.0, 0.2, 0.4, 0.6, 0.8]),
+    "shade": (shade_degrade, [0.0, 0.2, 0.4, 0.6, 0.8, 0.9, 0.95]),   
 }
 NEUTRAL = {"gamma": 1.0, "shade": 0.0}  # the level that leaves the image unchanged
 
@@ -640,6 +649,14 @@ def _rows(by_img):
     return rows
 
 
+def _inside(box, w, h, t):
+    """Pull a box in from the image border so its lines are drawn completely, not half cut off."""
+    m = t // 2 + 1
+    x1, y1, x2, y2 = box
+    return (min(max(x1, m), w - 1 - m), min(max(y1, m), h - 1 - m),
+            min(max(x2, m), w - 1 - m), min(max(y2, m), h - 1 - m))
+
+
 def _render_panel(ax, rec, cache_dir=CACHE_DIR):
     """Draw one saved record: the image MediaPipe saw, dataset box (green), Otsu region box (red,
     Otsu stages only), landmarks (cyan), MediaPipe's box (orange), and a label with the letter
@@ -649,7 +666,7 @@ def _render_panel(ax, rec, cache_dir=CACHE_DIR):
     sh, sw = vis.shape[:2]
     f = sw / rec["hw"][1]
     t = max(2, sw // 250)
-    sc = lambda b: tuple(int(v * f) for v in b)
+    sc = lambda b: _inside(tuple(int(v * f) for v in b), sw, sh, t)   # scaled, and kept inside the image
     if rec["gt_box"] is not None:
         cv2.rectangle(vis, sc(rec["gt_box"])[:2], sc(rec["gt_box"])[2:], GT_COLOR, t)
     if rec["otsu_box"] is not None:
@@ -721,7 +738,7 @@ def plot_method_story(by_img, rows, tag, method, path, cache_dir=CACHE_DIR, per_
         return
     stages = STAGES[method]
     fig, axes = plt.subplots(len(stages), len(picks), squeeze=False,
-                             figsize=(max(3.3 * len(picks), 10.5), 4.4 * len(stages) + 1.5))
+                             figsize=(max(3.3 * len(picks), 10.5), 5.0 * len(stages) + 1.5))
     for c, (cat, r) in enumerate(picks):
         for k, stage in enumerate(stages):
             _render_panel(axes[k, c], by_img[r["name"]][stage], cache_dir)
@@ -748,6 +765,7 @@ def plot_method_story(by_img, rows, tag, method, path, cache_dir=CACHE_DIR, per_
                  fontsize=11, y=0.995)
     _legend(fig)
     plt.tight_layout(rect=(0, 0.04, 1, 0.93))
+    fig.subplots_adjust(hspace=0.16, wspace=0.06)    # gap between rows so the bottom of each image shows
     plt.savefig(path, dpi=170)
     plt.close(fig)
 
@@ -763,7 +781,7 @@ def plot_method_grid(by_img, rows, tag, path, cache_dir=CACHE_DIR, n=4):
         return
     names = list(PREPROCESS)
     fig, axes = plt.subplots(len(names), len(chosen), squeeze=False,
-                             figsize=(max(3.3 * len(chosen), 10.5), 4.4 * len(names) + 1.2))
+                             figsize=(max(3.3 * len(chosen), 10.5), 5.0 * len(names) + 1.2))
     for c, r in enumerate(chosen):
         for k, name in enumerate(names):
             _render_panel(axes[k, c], by_img[r["name"]][name], cache_dir)
@@ -774,6 +792,7 @@ def plot_method_grid(by_img, rows, tag, path, cache_dir=CACHE_DIR, n=4):
     fig.suptitle(f"All options on {tag}: the images where they disagree the most", fontsize=12, y=0.995)
     _legend(fig)
     plt.tight_layout(rect=(0, 0.03, 1, 0.95))
+    fig.subplots_adjust(hspace=0.16, wspace=0.06)    # gap between rows so the bottom of each image shows
     plt.savefig(path, dpi=170)
     plt.close(fig)
 
@@ -876,6 +895,7 @@ if __name__ == "__main__":
             ("gamma 3.0 dark",           test,     lambda img: gamma_degrade(img, 3.0)),
             ("gamma 0.4 washed out",     test,     lambda img: gamma_degrade(img, 0.4)),
             ("shade 0.6 left shadow",    test,     lambda img: shade_degrade(img, 0.6)),
+        ("shade 0.9 wide shadow",    test,     lambda img: shade_degrade(img, 0.9, reach=3.0)),  
             ("pipeline degradation",     degraded, lambda img: img),   # Data/test_degredation is already degraded
         ]
         for tag, imgs, fn in STORY_SETS:
