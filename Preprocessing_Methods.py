@@ -3,6 +3,8 @@ import numpy as np
 from skimage.filters import threshold_local
 from scipy import ndimage as ndi
 
+TESTDIR = "./Image_Testing"
+
 # ----- HELPER FUNCTIONS -----
 def lut_gamma(gamma):
     """s = 255 * (r/255)**gamma"""
@@ -60,7 +62,7 @@ def apply_otsu(img_bgr):
 
     return otsu_custom_img
 
-def apply_local_threshold(img, block_size, offset, r):
+def apply_local_threshold(img, block_size=301, offset=2, r=2):
     img = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY) if len(img.shape) == 3 else img
 
     # Local threshold
@@ -88,23 +90,23 @@ def apply_gamma_correction(img_bgr, gamma):
 # ----- TESTING -----
 if __name__ == "__main__":
     # Load an image
-    img_bgr = cv2.imread("sign_degraded.jpg")
+    img_bgr = cv2.imread(f"{TESTDIR}/sign_degraded.jpg")
 
     # Apply CLAHE
     clahe_img = apply_clahe(img_bgr)
-    cv2.imwrite("sign_clahe.jpg", clahe_img)
+    cv2.imwrite(f"{TESTDIR}/sign_clahe.jpg", clahe_img)
 
     # Apply Otsu's thresholding
     otsu_img = apply_otsu(img_bgr)
-    cv2.imwrite("sign_otsu.jpg", otsu_img)
+    cv2.imwrite(f"{TESTDIR}/sign_otsu.jpg", otsu_img)
 
     # Apply Otsu's thresholding using the custom function
     otsu_custom_img = apply_otsu(img_bgr)
-    cv2.imwrite("sign_otsu_custom.jpg", otsu_custom_img)
+    cv2.imwrite(f"{TESTDIR}/sign_otsu_custom.jpg", otsu_custom_img)
 
     # Apply local thresholding
-    local_threshold_img = apply_local_threshold(img_bgr, block_size=281, offset=-5, r=2)
-    cv2.imwrite("sign_local_threshold.jpg", (local_threshold_img * 255).astype(np.uint8))
+    local_threshold_img = apply_local_threshold(img_bgr, block_size=301, offset=2, r=2)
+    cv2.imwrite(f"{TESTDIR}/sign_local_threshold.jpg", (local_threshold_img * 255).astype(np.uint8))
 
 
 
