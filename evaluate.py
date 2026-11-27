@@ -30,6 +30,10 @@ RUN_SWEEP = True                 # the sweeps are slow; set False to skip them
 SWEEP_STRIDE = 2                 # 2 = use every other validation image (faster)
 OTSU_SWEEP_AT = ("gamma", 3.0)   # degradation used for tuning the Otsu settings
 
+RUN_STORIES = True               # make the example figures (trains the classifier if the sweeps didn't)
+STORY_PER_CAT = 1                # examples per category in each story figure
+CACHE_DIR = OUT_DIR / "cache"      # saved results and key images, so figures can be redrawn
+CACHE_MAX_SIDE = 640             # longest side (pixels) of the saved copies of the images
 
 # ============================================================
 # DATA LOADING
@@ -496,6 +500,323 @@ def sweep_otsu_params(samples, family, level, model=None, stride=1):
         print(f"{'ref: ' + name:>17s} {r['det']:8.0%} {r['iou']:6.2f} {r['acc']:6.0%}")
     return rows
 
+import csv
+import pickle
+
+GT_COLOR = (0, 255, 0)          # dataset box
+MP_COLOR = (255, 140, 0)        # MediaPipe landmark box
+OTSU_COLOR = (255, 40, 40)      # box around the region Otsu kept
+LM_COLOR = (0, 220, 255)        # landmark skeleton
+
+HAND_EDGES = [(0, 1), (1, 2), (2, 3), (3, 4), (0, 5), (5, 6), (6, 7), (7, 8), (5, 9), (9, 10),
+              (10, 11), (11, 12), (9, 13), (13, 14), (14, 15), (15, 16), (13, 17), (17, 18),
+              (18, 19), (19, 20), (0, 17)]      # standard MediaPipe hand skeleton
+
+STAGES = {                       # which processing stages each story figure shows, top to bottom
+    "clahe":      ["none", "clahe"],
+    "otsu":       ["none", "otsu"],
+    "clahe+otsu": ["none", "clahe", "clahe+otsu"],
+}
+STAGE_LABEL = {"none": "no preprocessing", "clahe": "after CLAHE",
+               "otsu": "after Otsu\n(background removed)", "clahe+otsu": "after CLAHE + Otsu"}
+METHOD_TITLE = {"clahe": "CLAHE", "otsu": "Otsu masking", "clahe+otsu": "CLAHE + Otsu"}
+CATEGORY_COLOR = {"helped": "#2e9e5b", "hurt": "#d64545", "both right": "#6b7280", "both wrong": "#6b7280"}
+CATEGORY_NOTE = {"helped": "wrong -> right", "hurt": "right -> wrong",
+                 "both right": "right either way", "both wrong": "wrong either way"}
+VERDICT_COLOR = {"right": "#1f9d55", "wrong": "#d64545", "none": "#4b5563"}   # label backgrounds
+
+
+def _shrink(img, max_side=640):
+    """Downscale for plotting so the figures stay light. Returns (image, scale factor)."""
+    h, w = img.shape[:2]
+    f = min(1.0, max_side / max(h, w))
+    if f < 1.0:
+        img = cv2.resize(img, (int(w * f), int(h * f)), interpolation=cv2.INTER_AREA)
+    return img, f
+
+
+def _slug(tag):
+    return "".join(ch if ch.isalnum() else "_" for ch in tag.lower()).strip("_")
+
+
+def save_pickle(obj, path):
+    path = pathlib.Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "wb") as f:
+        pickle.dump(obj, f)
+
+
+def load_pickle(path):
+    """Returns None if the file does not exist."""
+    path = pathlib.Path(path)
+    if not path.exists():
+        return None
+    with open(path, "rb") as f:
+        return pickle.load(f)
+
+
+def load_story_cache(cache_dir=CACHE_DIR):
+    """{set name: [record, ...]} from the cache, or {} if nothing has been saved yet."""
+    return load_pickle(pathlib.Path(cache_dir) / "story_records.pkl") or {}
+
+
+def save_story_records(tag, records, cache_dir=CACHE_DIR):
+    """Add or replace one set in the cache, then rewrite the flat CSV."""
+    cache_dir = pathlib.Path(cache_dir)
+    allrec = load_story_cache(cache_dir)
+    allrec[tag] = records
+    save_pickle(allrec, cache_dir / "story_records.pkl")
+    cols = ["set", "method", "name", "label", "detected", "pred", "correct", "iou",
+            "mp_box", "gt_box", "otsu_box", "thumb"]
+    with open(cache_dir / "story_records.csv", "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(cols)
+        for recs in allrec.values():
+            for r in recs:
+                w.writerow([r[c] for c in cols])
+
+
+def collect_story_data(samples, degrade, tag, model, cache_dir=CACHE_DIR):
+    """Degrade every image, run each PREPROCESS option, MediaPipe and the classifier once, and
+    keep what the figures need (see the cache description above). A small JPEG of the image
+    MediaPipe saw is written for every record. A missed hand counts as wrong, IoU 0."""
+    cache_dir = pathlib.Path(cache_dir)
+    slug = _slug(tag)
+    records, done = [], 0
+    for s in samples:
+        if s.box is None:
+            continue
+        deg = degrade(s.img)
+        H, W = s.img.shape[:2]
+        for method in PREPROCESS:
+            otsu_box = None
+            if method == "otsu":
+                proc, otsu_box, _ = isolate_hand(deg)
+            elif method == "clahe+otsu":
+                proc, otsu_box, _ = isolate_hand(apply_clahe(deg))
+            else:
+                proc = PREPROCESS[method](deg)
+            lms = get_landmarks(proc)
+
+            rel = f"thumbs/{slug}/{method.replace('+', '_')}/{s.name}.jpg"
+            (cache_dir / rel).parent.mkdir(parents=True, exist_ok=True)
+            small, _ = _shrink(proc, CACHE_MAX_SIDE)
+            cv2.imwrite(str(cache_dir / rel), small, [cv2.IMWRITE_JPEG_QUALITY, 90])
+
+            rec = dict(set=tag, method=method, name=s.name, label=s.label, gt_box=s.box,
+                       hw=(H, W), otsu_box=otsu_box, detected=lms is not None, pred=None,
+                       correct=False, iou=0.0, mp_box=None, landmarks=None, thumb=rel)
+            if lms is not None:
+                rec["landmarks"] = [(p.x, p.y, p.z) for p in lms]
+                rec["mp_box"] = landmark_box(lms, proc.shape)
+                rec["iou"] = box_iou(rec["mp_box"], s.box)
+                if model is not None:
+                    rec["pred"] = str(model.predict([landmarks_to_features(lms, proc.shape)])[0])
+                    rec["correct"] = rec["pred"] == s.label
+            records.append(rec)
+        done += 1
+        if done % 20 == 0:
+            print(f"    {tag}: {done}/{len(samples)} images")
+    return records
+
+
+def _by_image(records):
+    """{image name: {method: record}}"""
+    out = {}
+    for r in records:
+        out.setdefault(r["name"], {})[r["method"]] = r
+    return out
+
+
+def _rows(by_img):
+    """One row per image that has every option: detected / IoU / correct for each option."""
+    rows = []
+    for name, d in by_img.items():
+        if all(m in d for m in PREPROCESS):
+            rows.append(dict(name=name,
+                             det={m: d[m]["detected"] for m in PREPROCESS},
+                             iou={m: d[m]["iou"] for m in PREPROCESS},
+                             correct={m: d[m]["correct"] for m in PREPROCESS}))
+    return rows
+
+
+def _render_panel(ax, rec, cache_dir=CACHE_DIR):
+    """Draw one saved record: the image MediaPipe saw, dataset box (green), Otsu region box (red,
+    Otsu stages only), landmarks (cyan), MediaPipe's box (orange), and a label with the letter
+    the classifier guessed and whether it is right. Needs no MediaPipe or classifier."""
+    bgr = cv2.imread(str(pathlib.Path(cache_dir) / rec["thumb"]))
+    vis = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+    sh, sw = vis.shape[:2]
+    f = sw / rec["hw"][1]
+    t = max(2, sw // 250)
+    sc = lambda b: tuple(int(v * f) for v in b)
+    if rec["gt_box"] is not None:
+        cv2.rectangle(vis, sc(rec["gt_box"])[:2], sc(rec["gt_box"])[2:], GT_COLOR, t)
+    if rec["otsu_box"] is not None:
+        cv2.rectangle(vis, sc(rec["otsu_box"])[:2], sc(rec["otsu_box"])[2:], OTSU_COLOR, t)
+    if rec["landmarks"] is not None:
+        pts = [(int(x * sw), int(y * sh)) for x, y, _ in rec["landmarks"]]
+        for a, b in HAND_EDGES:
+            cv2.line(vis, pts[a], pts[b], LM_COLOR, t)
+        for pt in pts:
+            cv2.circle(vis, pt, t + 1, (255, 255, 255), -1)
+        cv2.rectangle(vis, sc(rec["mp_box"])[:2], sc(rec["mp_box"])[2:], MP_COLOR, t)
+
+    if not rec["detected"]:
+        text, verdict = "no hand found", "none"
+    elif rec["pred"] is None:
+        text, verdict = f"IoU {rec['iou']:.2f}", "none"
+    else:
+        verdict = "right" if rec["correct"] else "wrong"
+        text = f"predicted: {rec['pred']}  ({verdict})\nIoU {rec['iou']:.2f}"
+    ax.imshow(vis)
+    ax.set_xticks([])
+    ax.set_yticks([])
+    ax.text(0.03, 0.97, text, transform=ax.transAxes, va="top", ha="left", fontsize=10,
+            fontweight="bold", color="white",
+            bbox=dict(facecolor=VERDICT_COLOR[verdict], alpha=0.92, pad=3, edgecolor="none"))
+
+
+def _legend(fig):
+    from matplotlib.lines import Line2D
+    c = lambda rgb: tuple(v / 255 for v in rgb)
+    fig.legend(handles=[Line2D([0], [0], color=c(GT_COLOR), lw=3, label="dataset box"),
+                        Line2D([0], [0], color=c(MP_COLOR), lw=3, label="MediaPipe box"),
+                        Line2D([0], [0], color=c(OTSU_COLOR), lw=3, label="region Otsu kept"),
+                        Line2D([0], [0], color=c(LM_COLOR), lw=3, label="hand landmarks")],
+               loc="lower center", ncol=4, fontsize=9, frameon=False)
+
+
+def pick_examples(rows, method, per_cat=1):
+    """Pick example images by what `method` did to the classifier's answer, compared with no
+    preprocessing: helped (wrong -> right), hurt (right -> wrong), both right, both wrong.
+    Helped/hurt prefer the biggest IoU change; both wrong is picked at random (fixed seed)."""
+    rng = np.random.default_rng(SEED)
+    cats = {"helped": [], "hurt": [], "both right": [], "both wrong": []}
+    for r in rows:
+        b, m = r["correct"]["none"], r["correct"][method]
+        ib, im = r["iou"]["none"], r["iou"][method]
+        if m and not b:
+            cats["helped"].append((im - ib, r))
+        elif b and not m:
+            cats["hurt"].append((ib - im, r))
+        elif b and m:
+            cats["both right"].append((min(ib, im), r))
+        else:
+            cats["both wrong"].append((rng.random(), r))
+    picks = []
+    for cat, items in cats.items():
+        items.sort(key=lambda t: -t[0])
+        picks += [(cat, r) for _, r in items[:per_cat]]
+    return picks
+
+
+def plot_method_story(by_img, rows, tag, method, path, cache_dir=CACHE_DIR, per_cat=1):
+    """One figure for one method: columns = example images (helped / hurt / both right / both
+    wrong), rows = processing stages. Every panel says which letter the classifier guessed.
+    The title gives the overall numbers for the whole set."""
+    picks = pick_examples(rows, method, per_cat)
+    if not picks:
+        print(f"    no examples for {method} on {tag}, skipping")
+        return
+    stages = STAGES[method]
+    fig, axes = plt.subplots(len(stages), len(picks), squeeze=False,
+                             figsize=(max(3.3 * len(picks), 10.5), 4.4 * len(stages) + 1.5))
+    for c, (cat, r) in enumerate(picks):
+        for k, stage in enumerate(stages):
+            _render_panel(axes[k, c], by_img[r["name"]][stage], cache_dir)
+            if c == 0:
+                axes[k, 0].set_ylabel(STAGE_LABEL[stage], fontsize=11)
+        axes[0, c].set_title(f"{cat.upper()}  ({CATEGORY_NOTE[cat]})\ntrue letter: "
+                             f"{by_img[r['name']]['none']['label']}",
+                             color=CATEGORY_COLOR[cat], fontsize=11, fontweight="bold")
+
+    n = len(rows)
+    acc_a = np.mean([r["correct"]["none"] for r in rows])
+    acc_b = np.mean([r["correct"][method] for r in rows])
+    det_a = np.mean([r["det"]["none"] for r in rows])
+    det_b = np.mean([r["det"][method] for r in rows])
+    iou_a = np.mean([r["iou"]["none"] for r in rows])
+    iou_b = np.mean([r["iou"][method] for r in rows])
+    helped = sum(1 for r in rows if r["correct"][method] and not r["correct"]["none"])
+    hurt = sum(1 for r in rows if r["correct"]["none"] and not r["correct"][method])
+    fig.suptitle(f"{METHOD_TITLE[method]} on {tag}\n"
+                 f"All {n} images: letter guessed correctly {acc_a:.0%} -> {acc_b:.0%}   "
+                 f"(helped {helped} images, hurt {hurt})\n"
+                 f"Hand found {det_a:.0%} -> {det_b:.0%}, mean IoU {iou_a:.2f} -> {iou_b:.2f}\n"
+                 f"The examples below were picked to show each case, not at random.",
+                 fontsize=11, y=0.995)
+    _legend(fig)
+    plt.tight_layout(rect=(0, 0.04, 1, 0.93))
+    plt.savefig(path, dpi=170)
+    plt.close(fig)
+
+
+def plot_method_grid(by_img, rows, tag, path, cache_dir=CACHE_DIR, n=4):
+    """All four options side by side on the images where they disagree the most
+    (some right and some wrong first, then the biggest IoU spread)."""
+    def interest(r):
+        c = list(r["correct"].values())
+        return (any(c) and not all(c), max(r["iou"].values()) - min(r["iou"].values()))
+    chosen = sorted(rows, key=interest, reverse=True)[:n]
+    if not chosen:
+        return
+    names = list(PREPROCESS)
+    fig, axes = plt.subplots(len(names), len(chosen), squeeze=False,
+                             figsize=(max(3.3 * len(chosen), 10.5), 4.4 * len(names) + 1.2))
+    for c, r in enumerate(chosen):
+        for k, name in enumerate(names):
+            _render_panel(axes[k, c], by_img[r["name"]][name], cache_dir)
+            if c == 0:
+                axes[k, 0].set_ylabel(STAGE_LABEL[name], fontsize=11)
+        axes[0, c].set_title(f"true letter: {by_img[r['name']]['none']['label']}",
+                             fontsize=11, fontweight="bold")
+    fig.suptitle(f"All options on {tag}: the images where they disagree the most", fontsize=12, y=0.995)
+    _legend(fig)
+    plt.tight_layout(rect=(0, 0.03, 1, 0.95))
+    plt.savefig(path, dpi=170)
+    plt.close(fig)
+
+
+def draw_story_figures(tag, records, out_dir, cache_dir=CACHE_DIR, per_cat=1):
+    """The four figures for one degradation, drawn from saved records (no MediaPipe needed)."""
+    out_dir = pathlib.Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    slug = _slug(tag)
+    by_img = _by_image(records)
+    rows = _rows(by_img)
+    if not rows:
+        print(f"    nothing to draw for {tag}")
+        return
+    for method in STAGES:
+        plot_method_story(by_img, rows, tag, method,
+                          out_dir / f"story_{slug}_{method.replace('+', '_')}.png", cache_dir, per_cat)
+    plot_method_grid(by_img, rows, tag, out_dir / f"story_{slug}_all_methods.png", cache_dir)
+
+
+def make_story_figures(samples, degrade, tag, out_dir, model, per_cat=1):
+    """Compute once, save to the cache, draw the figures. `degrade` maps a BGR image to its
+    degraded version (use `lambda img: img` for images that are already degraded). `model` is
+    the trained classifier (anything with predict)."""
+    print(f"\n  story figures for: {tag}")
+    records = collect_story_data(samples, degrade, tag, model)
+    save_story_records(tag, records)
+    draw_story_figures(tag, records, out_dir, per_cat=per_cat)
+
+
+def redraw_story_figures(out_dir=None, per_cat=1, tags=None, cache_dir=CACHE_DIR):
+    """Redraw the story figures from the cache without running MediaPipe, the classifier,
+    CLAHE or Otsu. tags: list of set names to redraw (default: all in the cache)."""
+    out_dir = pathlib.Path(out_dir) if out_dir else OUT_DIR / "stories"
+    cache = load_story_cache(cache_dir)
+    if not cache:
+        print(f"No cache found in {pathlib.Path(cache_dir).resolve()}. Run evaluate.py first.")
+        return
+    for tag, records in cache.items():
+        if tags is None or tag in tags:
+            print(f"  redrawing: {tag}")
+            draw_story_figures(tag, records, out_dir, cache_dir, per_cat)
+
 # ============================================================
 # MAIN 
 # ============================================================
@@ -545,3 +866,20 @@ if __name__ == "__main__":
         print(f"Saved {OUT_DIR / 'degradation_sweep.png'}")
 
         sweep_otsu_params(valid, OTSU_SWEEP_AT[0], OTSU_SWEEP_AT[1], model, stride=SWEEP_STRIDE)
+
+    if RUN_STORIES:
+        if "model" not in globals():          # the sweeps already trained it when RUN_SWEEP is on
+            print("\nTraining classifier on well-lit training images...")
+            model = train_classifier(train)
+        print("\nStory figures (test set)...")
+        STORY_SETS = [                       # (name for titles and files, images, how to degrade them)
+            ("gamma 3.0 dark",           test,     lambda img: gamma_degrade(img, 3.0)),
+            ("gamma 0.4 washed out",     test,     lambda img: gamma_degrade(img, 0.4)),
+            ("shade 0.6 left shadow",    test,     lambda img: shade_degrade(img, 0.6)),
+            ("pipeline degradation",     degraded, lambda img: img),   # Data/test_degredation is already degraded
+        ]
+        for tag, imgs, fn in STORY_SETS:
+            make_story_figures(imgs, fn, tag, OUT_DIR / "stories", model, per_cat=STORY_PER_CAT)
+
+    if "results" in globals():            # the sweep results (set when RUN_SWEEP is on)
+        save_pickle(results, CACHE_DIR / "sweep_results.pkl")
