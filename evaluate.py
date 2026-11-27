@@ -9,6 +9,9 @@ import matplotlib.pyplot as plt
 
 from hand import get_landmarks, draw_landmarks
 
+import math
+from kNN import landmarks_to_features, knn    # Ryan's feature function and kNN pipeline
+
 # ============================================================
 # CONFIG
 # ============================================================
@@ -22,6 +25,11 @@ OUT_DIR = pathlib.Path("results")
 
 SEED = 12
 IMAGE_EXTS = {".jpg", ".jpeg"}
+
+RUN_SWEEP = True                 # the sweeps are slow; set False to skip them
+SWEEP_STRIDE = 2                 # 2 = use every other validation image (faster)
+OTSU_SWEEP_AT = ("gamma", 3.0)   # degradation used for tuning the Otsu settings
+
 
 # ============================================================
 # DATA LOADING
@@ -143,15 +151,17 @@ def box_iou(a, b):
 
 MIN_REGION_FRAC = 0.02      # ignore regions smaller than 2% of the image
 
-def isolate_hand(img_bgr):
+def isolate_hand(img_bgr, blur=5, morph_frac=0.01, grow_frac=0.0, bg_dim=0.0, keep=1): 
     """Otsu hand isolation. Returns (masked image, box, mask).
     Steps: blur -> apply_otsu -> open/close -> largest region.
     Otsu doesn't say which side is the hand, so both polarities are tried and the one
     whose largest region touches the image border least is called the hand
     (no ground truth is used). Failure returns (black image, None, empty mask)."""
+
     h, w = img_bgr.shape[:2]
-    binary = apply_otsu(cv2.GaussianBlur(img_bgr, (5, 5), 0))
-    k = max(3, int(0.01 * min(h, w)) | 1)                       # odd kernel, ~1% of image
+    src = cv2.GaussianBlur(img_bgr, (blur, blur), 0) if blur >= 3 else img_bgr   # blur
+    binary = apply_otsu(src)                                                    
+    k = max(3, int(morph_frac * min(h, w)) | 1)            
     kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k))
 
     best = None
@@ -168,14 +178,23 @@ def isolate_hand(img_bgr):
         border = comp[0, :].sum() + comp[-1, :].sum() + comp[:, 0].sum() + comp[:, -1].sum()
         score = border / (2 * (h + w))
         if best is None or score < best[0]:
-            best = (score, comp, stats[i])
+
+            order = 1 + np.argsort(stats[1:, cv2.CC_STAT_AREA])[::-1]
+            keepers = [int(j) for j in order[:keep]
+                       if stats[j, cv2.CC_STAT_AREA] >= MIN_REGION_FRAC * h * w]
+
+            best = (score, comp, stats[i], labels, keepers) 
 
     if best is None:
         return np.zeros_like(img_bgr), None, np.zeros((h, w), np.uint8)
-    _, comp, st = best
-    x, y, bw, bh = (int(v) for v in st[:4])
-    mask = comp.astype(np.uint8) * 255
-    masked = np.where(comp[..., None], img_bgr, 0).astype(np.uint8)
+    _, comp, st, labels, keepers = best                            
+    mask = np.isin(labels, keepers).astype(np.uint8) * 255           
+    if grow_frac > 0:
+        g = max(3, int(grow_frac * min(h, w)) | 1)
+        mask = cv2.dilate(mask, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (g, g)))
+
+    x, y, bw, bh = cv2.boundingRect(mask)                          
+    masked = np.where((mask > 0)[..., None], img_bgr, img_bgr * bg_dim).astype(np.uint8)
     return masked, (x, y, x + bw, y + bh), mask
 
 
@@ -269,6 +288,214 @@ def check_hand_isolation(samples, path, n=4):
     plt.savefig(path, dpi=200)
     plt.close(fig)
 
+
+# ============================================================
+# CLASSIFIER (kNN for now)
+# ============================================================
+def make_classifier():
+    """Anything with fit(X, y) and predict(X) works here."""
+    return knn
+
+
+def train_classifier(train):
+    """Fit on landmark features of the well-lit, unprocessed training images."""
+    X, y = [], []
+    for s in train:
+        lms = get_landmarks(s.img)
+        if lms is not None:
+            X.append(landmarks_to_features(lms, s.img.shape))
+            y.append(s.label)
+    model = make_classifier()
+    model.fit(np.array(X), y)
+    print(f"  classifier trained on {len(X)}/{len(train)} images")
+    return model
+
+
+# ============================================================
+# DEGRADATION SWEEP
+# ============================================================
+def gamma_degrade(img, gamma):
+    """gamma > 1 darkens, gamma < 1 washes the image out, gamma = 1 does nothing."""
+    return (255 * (img / 255.0) ** gamma).astype(np.uint8)
+
+
+def shade_degrade(img, strength):
+    """Darkens the left edge by `strength` (0-1), fading to no change at the right edge."""
+    ramp = np.linspace(1 - strength, 1, img.shape[1])[None, :, None]
+    return (img * ramp).astype(np.uint8)
+
+
+DEGRADATIONS = {                       # family: (function, intensity levels)
+    "gamma": (gamma_degrade, [0.3, 0.5, 0.7, 1.0, 1.5, 2.0, 3.0, 4.0]),
+    "shade": (shade_degrade, [0.0, 0.2, 0.4, 0.6, 0.8]),
+}
+NEUTRAL = {"gamma": 1.0, "shade": 0.0}  # the level that leaves the image unchanged
+
+
+def wilson(k, n, z=1.96):
+    """95% Wilson interval for a proportion k/n."""
+    if n == 0:
+        return float("nan"), float("nan")
+    p = k / n
+    d = 1 + z * z / n
+    c = (p + z * z / (2 * n)) / d
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
+    return c - half, c + half
+
+
+def score_image(proc, s, model):
+    """MediaPipe on one processed image. Returns (detected, iou, correct).
+    No hand found = IoU 0 and wrong."""
+    lms = get_landmarks(proc)
+    if lms is None:
+        return False, 0.0, False
+    iou = box_iou(landmark_box(lms, proc.shape), s.box) if s.box is not None else 0.0
+    correct = False
+    if model is not None:
+        correct = str(model.predict([landmarks_to_features(lms, proc.shape)])[0]) == s.label
+    return True, iou, correct
+
+
+def summarize_runs(runs):
+    n = len(runs)
+    det = [r[0] for r in runs]
+    return dict(n=n, det=sum(det) / n, det_k=sum(det),
+                iou=float(np.mean([r[1] for r in runs])),
+                acc=sum(r[2] for r in runs) / n, acc_k=sum(r[2] for r in runs),
+                detected=det)
+
+
+def run_sweep(samples, model=None, stride=1, families=None):
+    """results[family][level][method] -> summary dict. The degradation is applied once per
+    image and level, then every preprocessing option in PREPROCESS is tried on it."""
+    samples = samples[::stride]
+    results = {}
+    for fam, (fn, levels) in DEGRADATIONS.items():
+        if families and fam not in families:
+            continue
+        results[fam] = {}
+        for lvl in levels:
+            runs = {m: [] for m in PREPROCESS}
+            for s in samples:
+                deg = fn(s.img, lvl)
+                for name, pre in PREPROCESS.items():
+                    runs[name].append(score_image(pre(deg), s, model))
+            results[fam][lvl] = {m: summarize_runs(r) for m, r in runs.items()}
+            d = results[fam][lvl]
+            print(f"  {fam} {lvl}: detection " +
+                  "  ".join(f"{m} {d[m]['det']:.0%}" for m in PREPROCESS))
+    return results
+
+
+def print_sweep(results, with_acc=True):
+    methods = list(PREPROCESS)
+    blocks = [("det", "Hand detection rate", "{:>11.0%}"),
+              ("iou", "Mean IoU (MediaPipe box vs dataset box; missed hand = 0)", "{:>11.2f}")]
+    if with_acc:
+        blocks.append(("acc", "Gesture accuracy (missed hand = wrong)", "{:>11.0%}"))
+    for fam, levels in results.items():
+        for key, title, fmt in blocks:
+            print(f"\n[{fam}] {title}")
+            print(f"{'level':>9s}" + "".join(f"{m:>12s}" for m in methods))
+            for lvl, d in levels.items():
+                tag = " (none)" if lvl == NEUTRAL[fam] else ""
+                print(f"{str(lvl) + tag:>9s}" + "".join(" " + fmt.format(d[m][key]) for m in methods))
+        print(f"\n[{fam}] Images rescued / lost vs no preprocessing (detection)")
+        print(f"{'level':>9s}" + "".join(f"{m:>12s}" for m in methods if m != 'none'))
+        for lvl, d in levels.items():
+            base = d["none"]["detected"]
+            cells = []
+            for m in methods:
+                if m == "none":
+                    continue
+                got = d[m]["detected"]
+                rescued = sum(1 for b, g in zip(base, got) if not b and g)
+                lost = sum(1 for b, g in zip(base, got) if b and not g)
+                cells.append(f"{'+%d/-%d' % (rescued, lost):>12s}")
+            print(f"{str(lvl):>9s}" + "".join(cells))
+
+
+def plot_sweep(results, path, with_acc=True):
+    colors = {"none": "#555555", "clahe": "#2a7fbf", "otsu": "#d9694a", "clahe+otsu": "#8e5ab8"}
+    metrics = [("det", "Hand detection rate", True), ("iou", "Mean IoU", False)]
+    if with_acc:
+        metrics.append(("acc", "Gesture accuracy", True))
+    fams = list(results)
+    fig, axes = plt.subplots(len(fams), len(metrics), figsize=(5 * len(metrics), 3.8 * len(fams)),
+                             squeeze=False)
+    for r, fam in enumerate(fams):
+        levels = list(results[fam])
+        xs = np.arange(len(levels))
+        labels = [f"{l}\n(none)" if l == NEUTRAL[fam] else str(l) for l in levels]
+        for c, (key, title, band) in enumerate(metrics):
+            ax = axes[r, c]
+            for m in PREPROCESS:
+                ys = np.array([results[fam][l][m][key] for l in levels])
+                ax.plot(xs, ys, marker="o", color=colors[m], label=m)
+                if band:
+                    k_key = "det_k" if key == "det" else "acc_k"
+                    lo = [wilson(results[fam][l][m][k_key], results[fam][l][m]["n"])[0] for l in levels]
+                    hi = [wilson(results[fam][l][m][k_key], results[fam][l][m]["n"])[1] for l in levels]
+                    ax.fill_between(xs, lo, hi, color=colors[m], alpha=0.10)
+            ax.set_xticks(xs)
+            ax.set_xticklabels(labels, fontsize=8)
+            ax.set_ylim(0, 1)
+            ax.set_title(f"{title}  [{fam}]", fontsize=10)
+            ax.set_xlabel("gamma (<1 brighter, >1 darker)" if fam == "gamma"
+                          else "shadow strength on the left side")
+            ax.grid(alpha=0.3)
+            if r == 0 and c == 0:
+                ax.legend(fontsize=8)
+    plt.tight_layout()
+    plt.savefig(path, dpi=200)
+    plt.close(fig)
+
+
+# ============================================================
+# OTSU PARAMETER SWEEP
+# ============================================================
+OTSU_GRID = dict(grow_frac=[0.0, 0.05, 0.10],      # grow the mask outward
+                 bg_dim=[0.0, 0.3, 0.6],           # 0 = black background, 1 = untouched
+                 keep=[1, 3])                      # number of largest regions kept
+
+
+def sweep_otsu_params(samples, family, level, model=None, stride=1):
+    """Try Otsu settings on one degradation. Prints the settings ranked by mean IoU,
+    with no-preprocessing and CLAHE rows for reference. 'mask IoU' is the Otsu mask box
+    against the dataset box (the segmentation itself, before MediaPipe)."""
+    samples = samples[::stride]
+    fn = DEGRADATIONS[family][0]
+    degraded = [(fn(s.img, level), s) for s in samples]
+
+    def run(pre):
+        runs = [score_image(pre(img), s, model) for img, s in degraded]
+        return summarize_runs(runs)
+
+    def mask_iou(**kw):
+        vals = []
+        for img, s in degraded:
+            _, box, _ = isolate_hand(img, **kw)
+            vals.append(0.0 if (box is None or s.box is None) else box_iou(box, s.box))
+        return float(np.mean(vals))
+
+    rows = []
+    for g in OTSU_GRID["grow_frac"]:
+        for d in OTSU_GRID["bg_dim"]:
+            for kp in OTSU_GRID["keep"]:
+                kw = dict(grow_frac=g, bg_dim=d, keep=kp)
+                r = run(lambda img, kw=kw: isolate_hand(img, **kw)[0])
+                rows.append((r["iou"], g, d, kp, r, mask_iou(**kw)))
+    rows.sort(key=lambda t: -t[0])
+
+    print(f"\nOtsu settings on {family} = {level} ({len(degraded)} images), best first")
+    print(f"{'grow':>6s} {'dim':>5s} {'keep':>5s} {'detect':>8s} {'IoU':>6s} {'acc':>6s} {'mask IoU':>9s}")
+    for iou, g, d, kp, r, mi in rows:
+        print(f"{g:6.2f} {d:5.1f} {kp:5d} {r['det']:8.0%} {iou:6.2f} {r['acc']:6.0%} {mi:9.2f}")
+    for name in ("none", "clahe"):
+        r = run(PREPROCESS[name])
+        print(f"{'ref: ' + name:>17s} {r['det']:8.0%} {r['iou']:6.2f} {r['acc']:6.0%}")
+    return rows
+
 # ============================================================
 # MAIN 
 # ============================================================
@@ -306,3 +533,15 @@ if __name__ == "__main__":
                   f"mean IoU {ious.mean():.2f} (among detected: {found.mean() if len(found) else float('nan'):.2f})   "
                   f"IoU>=0.5: {(ious >= 0.5).mean():.0%}")
     check_hand_isolation(degraded, OUT_DIR / "hand_isolation_check.png")
+
+    if RUN_SWEEP:
+        print("\nTraining classifier on well-lit training images...")
+        model = train_classifier(train)
+
+        print("\nDegradation sweep (validation set)...")
+        results = run_sweep(valid, model, stride=SWEEP_STRIDE)
+        print_sweep(results)
+        plot_sweep(results, OUT_DIR / "degradation_sweep.png")
+        print(f"Saved {OUT_DIR / 'degradation_sweep.png'}")
+
+        sweep_otsu_params(valid, OTSU_SWEEP_AT[0], OTSU_SWEEP_AT[1], model, stride=SWEEP_STRIDE)
