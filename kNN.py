@@ -50,7 +50,7 @@ def landmarks_to_features(hand_landmarks, img_shape, use_z = True):
 
 
 # X_train: (n_samples, 63), y_train: letter labels (well-lit images only)
-knn = make_pipeline(StandardScaler(), KNeighborsClassifier(n_neighbors=3))
+knn = make_pipeline(StandardScaler(), KNeighborsClassifier(n_neighbors=1, weights="uniform", metric="euclidean"))
 #paramaters for grid search rather than fixed k=3
 param_grid = {
     "kneighborsclassifier__n_neighbors": [1, 3, 5, 7, 9, 11],
