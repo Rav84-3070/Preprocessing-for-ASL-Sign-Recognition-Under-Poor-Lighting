@@ -3,13 +3,16 @@ import xml.etree.ElementTree as ET
 import numpy as np
 import cv2
 import matplotlib.pyplot as plt
+import pandas as pd
 
 from sklearn.model_selection import GridSearchCV
 from sklearn.model_selection import cross_val_predict, StratifiedKFold
 from sklearn.metrics import ConfusionMatrixDisplay
 
+
 from hand import get_landmarks, draw_landmarks               # MediaPipe wrapper
 from kNN import landmarks_to_features, knn                   # kNN classifier
+from kNN import param_grid
 
 TRAIN_DIR = pathlib.Path('Data/train')
 TEST_DIR = pathlib.Path('Data/test')
@@ -72,6 +75,15 @@ if __name__ == "__main__":
     np.savez("train_feats.npz", X=np.array(X), y=np.array(y))
 
     knn.fit(np.array(X), y)
+    
+    grid = GridSearchCV(
+    knn,
+    param_grid,
+    cv=StratifiedKFold(5, shuffle=True, random_state=0),
+    scoring="accuracy",
+    n_jobs=-1,
+)
+    grid.fit(X, y)
 
     # Test: original vs darkened and track hand detection and accuracy
     test = load(TEST_DIR)
@@ -82,6 +94,19 @@ if __name__ == "__main__":
     #printing a confusion matrix to show where classifier gets confused
     pred = cross_val_predict(knn, X, y, cv=StratifiedKFold(5, shuffle=True, random_state=0))
     ConfusionMatrixDisplay.from_predictions(y, pred, xticks_rotation=90)
+
+    print(grid.best_params_)
+    print(grid.best_score_)
+
+    res = pd.DataFrame(grid.cv_results_)
+    cols = ["param_kneighborsclassifier__n_neighbors",
+            "param_kneighborsclassifier__weights",
+            "param_kneighborsclassifier__metric",
+            "mean_test_score", "std_test_score", "rank_test_score"]
+
+    top = res[cols].sort_values("rank_test_score").head(10)
+    top.columns = ["k", "weights", "metric", "mean_acc", "std", "rank"]
+    print(top.to_string(index=False))
 
     # Figure: first test image, original vs darkened, with MediaPipe landmarks
     original = test[0][0]

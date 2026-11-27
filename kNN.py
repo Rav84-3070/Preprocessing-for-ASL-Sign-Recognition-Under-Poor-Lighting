@@ -11,6 +11,7 @@ from sklearn.svm import SVC
 from sklearn.preprocessing import StandardScaler
 from sklearn.pipeline import make_pipeline
 from scipy.spatial.distance import pdist
+from sklearn.model_selection import GridSearchCV    #grid search for k1 through 11
 
 # function to represent the landmarks in vectorized form to input to kNN classifier as features. 
 # function take the 21 landmarks mediapipe produces, translates the wrist as origin
@@ -50,7 +51,14 @@ def landmarks_to_features(hand_landmarks, img_shape, use_z = True):
 
 # X_train: (n_samples, 63), y_train: letter labels (well-lit images only)
 knn = make_pipeline(StandardScaler(), KNeighborsClassifier(n_neighbors=3))
-svm = make_pipeline(StandardScaler(), SVC(kernel="rbf", C=10))
+#paramaters for grid search rather than fixed k=3
+param_grid = {
+    "kneighborsclassifier__n_neighbors": [1, 3, 5, 7, 9, 11],
+    "kneighborsclassifier__weights": ["uniform", "distance"],
+    "kneighborsclassifier__metric": ["euclidean", "manhattan", "cosine"],
+}
+
+#svm = make_pipeline(StandardScaler(), SVC(kernel="rbf", C=10))
 
 # Commented out for now b/c these don't exist rn
 # knn.fit(X_train, y_train)
