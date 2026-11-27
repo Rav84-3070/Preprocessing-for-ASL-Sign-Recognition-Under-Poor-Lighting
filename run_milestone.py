@@ -3,9 +3,16 @@ import xml.etree.ElementTree as ET
 import numpy as np
 import cv2
 import matplotlib.pyplot as plt
+import pandas as pd
+
+from sklearn.model_selection import GridSearchCV
+from sklearn.model_selection import cross_val_predict, StratifiedKFold
+from sklearn.metrics import ConfusionMatrixDisplay
+
 
 from hand import get_landmarks, draw_landmarks               # MediaPipe wrapper
 from kNN import landmarks_to_features, knn                   # kNN classifier
+from kNN import param_grid
 
 TRAIN_DIR = pathlib.Path('Data/train')
 TEST_DIR = pathlib.Path('Data/test')
@@ -64,7 +71,25 @@ if __name__ == "__main__":
             X.append(landmarks_to_features(lms, img.shape)) 
             y.append(label)
     print(f"Trained on {len(X)} images, classes: {sorted(set(y))}")
-    knn.fit(np.array(X), y) # create linear lines for class separation
+
+    # This line caches the features, since mediapipe take a long time, this is handy for
+        # retraining a classifier w/out the slow portion of mediapipe
+        # note - this saves as features, not landmarks
+        # saves to .npz file, which you can load with : 
+            # data = np.load("train_feats.npz")
+            # X, y = data["X"], data["y"] 
+    np.savez("train_feats.npz", X=np.array(X), y=np.array(y))
+
+    knn.fit(np.array(X), y)
+    
+    grid = GridSearchCV(
+    knn,
+    param_grid,
+    cv=StratifiedKFold(5, shuffle=True, random_state=0),
+    scoring="accuracy",
+    n_jobs=-1,
+)
+    grid.fit(X, y)
 
     # Test original vs darkened and track hand detection and accuracy
     test = load(TEST_DIR)
@@ -72,7 +97,7 @@ if __name__ == "__main__":
         det, acc = evaluate(test, fn)
         print(f"{name:9s} detection rate: {det:.0%}   accuracy: {acc:.0%}   ({len(test)} images)")
 
-    # For the figure, first test image, original vs darkened, with MediaPipe landmarks
+    # Figure: first test image, original vs darkened, with MediaPipe landmarks
     original = test[0][0]
     dark = darken(original)
 
