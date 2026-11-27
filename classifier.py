@@ -92,7 +92,6 @@ for name, (pipe, grid_params) in searches.items():
 conditions = {
     "lit": lambda im: im,
     "dark": darken,
-    # "dark+CLAHE": lambda im: clahe(darken(im)), "dark+Otsu": ...
 }
 
 for cname, transform in conditions.items():
