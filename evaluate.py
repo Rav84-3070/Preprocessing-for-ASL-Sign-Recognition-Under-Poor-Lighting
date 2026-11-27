@@ -11,6 +11,10 @@ from hand import get_landmarks, draw_landmarks
 
 import math
 from kNN import landmarks_to_features, knn    # Ryan's feature function and kNN pipeline
+from sklearn.base import clone
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.svm import SVC
 
 # ============================================================
 # CONFIG
@@ -30,10 +34,20 @@ RUN_SWEEP = True                 # the sweeps are slow; set False to skip them
 SWEEP_STRIDE = 2                 # 2 = use every other validation image (faster)
 OTSU_SWEEP_AT = ("gamma", 3.0)   # degradation used for tuning the Otsu settings
 
+CLASSIFIER = "svm"               # "svm" or "knn": the classifier every experiment uses
+SVM_PARAMS = {"C": 100, "gamma": 0.001, "kernel": "rbf"}   # best from the grid search in classifier.py (same as SVM.py)
+RUN_DIR = OUT_DIR / CLASSIFIER   # sweep plot, story figures and cache for this classifier, so svm and knn never overwrite each other
+CLAHE_SETTINGS = dict(clip=2.0, tile=8, blend=1.0)   # the CLAHE used everywhere: clip limit, tiles per side, blend (1 = full CLAHE, 0.5 = half mixed back with the original). Set it from the CLAHE sweep.
+RUN_CLAHE_SWEEP = True           # try many CLAHE settings on the validation set (slow)
+CLAHE_SWEEP_STRIDE = 3           # 3 = every third validation image
+CLAHE_GRID = dict(clip=[0.5, 1.0, 2.0, 4.0], tile=[2, 4, 8], blend=[0.5, 1.0])
+CLAHE_SWEEP_CONDITIONS = [("gamma", 1.0), ("gamma", 2.0), ("gamma", 3.0), ("shade_wide", 0.9)]   # lit photos first, then degradations that hurt the baseline
+TRAIN_FEATS = OUT_DIR / "train_feats.npz"   # landmark features of the training images, saved once and shared by both classifiers
+
 
 RUN_STORIES = True               # make the example figures (trains the classifier if the sweeps didn't)
 STORY_PER_CAT = 1                # examples per category in each story figure
-CACHE_DIR = OUT_DIR / "cache"      # saved results and key images, so figures can be redrawn
+CACHE_DIR = RUN_DIR / "cache"      # saved results and key images, so figures can be redrawn
 CACHE_MAX_SIDE = 640             # longest side (pixels) of the saved copies of the images
 
 # ============================================================
@@ -210,17 +224,26 @@ def isolation_ious(samples, use_clahe=False):
     for s in samples:
         if s.box is None:
             continue
-        img = apply_clahe(s.img) if use_clahe else s.img
+        img = clahe_with(s.img, **CLAHE_SETTINGS) if use_clahe else s.img
         _, box, _ = isolate_hand(img)
         ious.append(0.0 if box is None else box_iou(box, s.box))
     return np.array(ious)
 
+def clahe_with(img, clip=2.0, tile=8, blend=1.0):
+    """CLAHE (Raf's apply_clahe) with `tile` x `tile` tiles. blend 1 = full CLAHE; blend 0.5 mixes
+    it half-and-half with the original image, which keeps the extra contrast but is gentler."""
+    out = apply_clahe(img, clip, (tile, tile))
+    if blend >= 1.0:
+        return out
+    return cv2.addWeighted(out, blend, img, 1.0 - blend, 0)
+
+
 # ---- preprocessing options: each maps a BGR image to the image MediaPipe will see ----
 PREPROCESS = {
     "none":       lambda img: img,
-    "clahe":      lambda img: apply_clahe(img),
+    "clahe":      lambda img: clahe_with(img, **CLAHE_SETTINGS),
     "otsu":       lambda img: isolate_hand(img)[0],                 # background blacked out
-    "clahe+otsu": lambda img: isolate_hand(apply_clahe(img))[0],
+    "clahe+otsu": lambda img: isolate_hand(clahe_with(img, **CLAHE_SETTINGS))[0],
 }
 
 
@@ -295,24 +318,47 @@ def check_hand_isolation(samples, path, n=4):
 
 
 # ============================================================
-# CLASSIFIER (kNN for now)
+# CLASSIFIER (svm or knn, chosen by CLASSIFIER in the config)
 # ============================================================
 def make_classifier():
-    """Anything with fit(X, y) and predict(X) works here."""
-    return knn
+    """A fresh, untrained classifier. Anything with fit(X, y) and predict(X) works here."""
+    if CLASSIFIER == "svm":
+        return make_pipeline(StandardScaler(), SVC(**SVM_PARAMS))
+    if CLASSIFIER == "knn":
+        return clone(knn)
+    raise ValueError(f'CLASSIFIER must be "svm" or "knn", not {CLASSIFIER!r}')
 
 
-def train_classifier(train):
-    """Fit on landmark features of the well-lit, unprocessed training images."""
+def train_features(train, path=TRAIN_FEATS):
+    """Landmark features and letters of the training images. MediaPipe is the slow part, so they
+    are saved once and reused (by both classifiers) as long as the training images are the same.
+    Delete the file if landmarks_to_features changes."""
+    names = np.array([s.name for s in train])
+    path = pathlib.Path(path)
+    if path.exists():
+        d = np.load(path)
+        if d["names"].shape == names.shape and (d["names"] == names).all():
+            print(f"  using saved training features from {path}")
+            return d["X"], d["y"]
     X, y = [], []
     for s in train:
         lms = get_landmarks(s.img)
         if lms is not None:
             X.append(landmarks_to_features(lms, s.img.shape))
             y.append(s.label)
+    X, y = np.array(X), np.array(y)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    np.savez(path, X=X, y=y, names=names)
+    print(f"  landmarks found in {len(X)}/{len(train)} training images, saved to {path}")
+    return X, y
+
+
+def train_classifier(train):
+    """Fit the chosen classifier on landmark features of the well-lit, unprocessed training images."""
+    X, y = train_features(train)
     model = make_classifier()
-    model.fit(np.array(X), y)
-    print(f"  classifier trained on {len(X)}/{len(train)} images")
+    model.fit(X, y)
+    print(f"  {CLASSIFIER} trained on {len(X)}/{len(train)} images")
     return model
 
 
@@ -341,8 +387,9 @@ def shade_degrade(img, strength, reach=1.0):                          ##########
 DEGRADATIONS = {                       # family: (function, intensity levels)
     "gamma": (gamma_degrade, [0.3, 0.5, 0.7, 1.0, 1.5, 2.0, 3.0, 4.0]),
     "shade": (shade_degrade, [0.0, 0.2, 0.4, 0.6, 0.8, 0.9, 0.95]),   
+    "shade_wide": (lambda img, strength: shade_degrade(img, strength, reach=3.0), [0.5, 0.7, 0.9]),   # shadow reaches the hand
 }
-NEUTRAL = {"gamma": 1.0, "shade": 0.0}  # the level that leaves the image unchanged
+NEUTRAL = {"gamma": 1.0, "shade": 0.0, "shade_wide": None}  # the level that leaves the image unchanged
 
 
 def wilson(k, n, z=1.96):
@@ -602,7 +649,7 @@ def collect_story_data(samples, degrade, tag, model, cache_dir=CACHE_DIR):
             if method == "otsu":
                 proc, otsu_box, _ = isolate_hand(deg)
             elif method == "clahe+otsu":
-                proc, otsu_box, _ = isolate_hand(apply_clahe(deg))
+                proc, otsu_box, _ = isolate_hand(clahe_with(deg, **CLAHE_SETTINGS))
             else:
                 proc = PREPROCESS[method](deg)
             lms = get_landmarks(proc)
@@ -826,7 +873,7 @@ def make_story_figures(samples, degrade, tag, out_dir, model, per_cat=1):
 def redraw_story_figures(out_dir=None, per_cat=1, tags=None, cache_dir=CACHE_DIR):
     """Redraw the story figures from the cache without running MediaPipe, the classifier,
     CLAHE or Otsu. tags: list of set names to redraw (default: all in the cache)."""
-    out_dir = pathlib.Path(out_dir) if out_dir else OUT_DIR / "stories"
+    out_dir = pathlib.Path(out_dir) if out_dir else RUN_DIR / "stories"
     cache = load_story_cache(cache_dir)
     if not cache:
         print(f"No cache found in {pathlib.Path(cache_dir).resolve()}. Run evaluate.py first.")
@@ -837,11 +884,114 @@ def redraw_story_figures(out_dir=None, per_cat=1, tags=None, cache_dir=CACHE_DIR
             draw_story_figures(tag, records, out_dir, cache_dir, per_cat)
 
 # ============================================================
+# CLAHE SETTINGS SWEEP
+# ============================================================
+def sweep_clahe_params(samples, model=None, stride=1):
+    """Try every setting in CLAHE_GRID on every condition in CLAHE_SWEEP_CONDITIONS.
+    results[(family, level)] = {"none": summary, "configs": {(clip, tile, blend): summary}}.
+    Each summary also has "correct": per-image right/wrong, so images can be paired with the
+    no-preprocessing run. One degraded image is held in memory at a time."""
+    samples = samples[::stride]
+    configs = [(c, t, b) for c in CLAHE_GRID["clip"] for t in CLAHE_GRID["tile"] for b in CLAHE_GRID["blend"]]
+    results = {}
+    for fam, lvl in CLAHE_SWEEP_CONDITIONS:
+        fn = DEGRADATIONS[fam][0]
+        base_runs, runs = [], {cfg: [] for cfg in configs}
+        for s in samples:
+            deg = fn(s.img, lvl)
+            base_runs.append(score_image(deg, s, model))
+            for cfg in configs:
+                runs[cfg].append(score_image(clahe_with(deg, *cfg), s, model))
+        res = {"none": summarize_runs(base_runs),
+               "configs": {cfg: summarize_runs(r) for cfg, r in runs.items()}}
+        res["none"]["correct"] = [x[2] for x in base_runs]
+        for cfg, r in runs.items():
+            res["configs"][cfg]["correct"] = [x[2] for x in r]
+        results[(fam, lvl)] = res
+        best = max(res["configs"].values(), key=lambda v: v["acc"])
+        print(f"  {fam} {lvl}: no preprocessing {res['none']['acc']:.0%} accuracy, "
+              f"best CLAHE setting {best['acc']:.0%}  ({len(samples)} images, {len(configs)} settings)")
+    return results
+
+
+def best_clahe(results):
+    """The setting with the highest mean accuracy over ALL conditions (the lit photos included,
+    so a setting that hurts normal photos cannot win). Returns (clip, tile, blend)."""
+    cfgs = list(next(iter(results.values()))["configs"])
+    return max(cfgs, key=lambda c: np.mean([r["configs"][c]["acc"] for r in results.values()]))
+
+
+def print_clahe_sweep(results):
+    default = (CLAHE_SETTINGS["clip"], CLAHE_SETTINGS["tile"], CLAHE_SETTINGS["blend"])
+    for (fam, lvl), r in results.items():
+        base = r["none"]
+        print(f"\n[{fam} {lvl}]  {base['n']} images.  No preprocessing: detected {base['det']:.0%}, "
+              f"accuracy {base['acc']:.0%}, IoU {base['iou']:.2f}")
+        print(f"{'clip':>6s} {'tile':>5s} {'blend':>6s} {'detect':>8s} {'accuracy':>9s} {'vs none':>8s} {'IoU':>6s}   wrong->right / right->wrong")
+        ranked = sorted(r["configs"].items(), key=lambda kv: (-kv[1]["acc"], -kv[1]["det"]))
+        for cfg, v in ranked:
+            up = sum(1 for b, c in zip(base["correct"], v["correct"]) if not b and c)
+            down = sum(1 for b, c in zip(base["correct"], v["correct"]) if b and not c)
+            mark = "   <- current CLAHE_SETTINGS" if cfg == default else ""
+            print(f"{cfg[0]:6.1f} {cfg[1]:5d} {cfg[2]:6.1f} {v['det']:8.0%} {v['acc']:9.0%} "
+                  f"{(v['acc'] - base['acc']) * 100:+7.0f}p {v['iou']:6.2f}   +{up} / -{down}{mark}")
+    best = best_clahe(results)
+    mean_best = np.mean([r["configs"][best]["acc"] for r in results.values()])
+    mean_none = np.mean([r["none"]["acc"] for r in results.values()])
+    n_cfg = len(next(iter(results.values()))["configs"])
+    print(f"\nMean accuracy over the {len(results)} conditions: no preprocessing {mean_none:.0%}, "
+          f"best CLAHE setting {mean_best:.0%} (clip {best[0]}, tile {best[1]}x{best[1]}, blend {best[2]}).")
+    print(f"That is the best of {n_cfg} settings chosen on these same images, so it is optimistic. "
+          f"Set CLAHE_SETTINGS to it and confirm on the test set before claiming a gain.")
+
+
+def plot_clahe_sweep(results, out_dir, metric="acc"):
+    """Heat maps of (CLAHE minus no preprocessing) in percentage points, one row per condition and
+    one column per blend. Green = CLAHE better, red = worse. metric: "acc" or "det"."""
+    word = {"acc": "accuracy", "det": "hand detection"}[metric]
+    clips, tiles, blends = CLAHE_GRID["clip"], CLAHE_GRID["tile"], CLAHE_GRID["blend"]
+    conds = list(results)
+    lim = max(0.05, max(abs(results[c]["configs"][cfg][metric] - results[c]["none"][metric])
+                        for c in conds for cfg in results[c]["configs"]))
+    fig, axes = plt.subplots(len(conds), len(blends), squeeze=False, layout="constrained",
+                             figsize=(4.4 * len(blends) + 1.5, 3.2 * len(conds)))
+    for r, cond in enumerate(conds):
+        base = results[cond]["none"]
+        for c, blend in enumerate(blends):
+            M = np.array([[results[cond]["configs"][(clip, tile, blend)][metric] - base[metric]
+                           for tile in tiles] for clip in clips])
+            ax = axes[r, c]
+            im = ax.imshow(M, cmap="RdYlGn", vmin=-lim, vmax=lim)
+            ax.set_xticks(range(len(tiles)))
+            ax.set_xticklabels([f"{t}x{t}" for t in tiles])
+            ax.set_yticks(range(len(clips)))
+            ax.set_yticklabels(clips)
+            for i in range(len(clips)):
+                for j in range(len(tiles)):
+                    ax.text(j, i, f"{M[i, j] * 100:+.0f}", ha="center", va="center", fontsize=9)
+            ax.set_title(f"{cond[0]} {cond[1]}  (no CLAHE: {base[metric]:.0%})   blend {blend}", fontsize=9)
+            if c == 0:
+                ax.set_ylabel("clip limit")
+            if r == len(conds) - 1:
+                ax.set_xlabel("tiles per side")
+    cbar = fig.colorbar(im, ax=axes.ravel().tolist(), shrink=0.7,
+                        label=f"change in {word} vs no preprocessing (percentage points)")
+    cbar.ax.yaxis.set_major_formatter(lambda x, pos: f"{x * 100:+.0f}")
+    fig.suptitle(f"CLAHE settings: change in {word} (validation images)", fontsize=12)
+    out_dir = pathlib.Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    plt.savefig(out_dir / f"clahe_sweep_{word.split()[-1]}.png", dpi=170)
+    plt.close(fig)
+
+
+# ============================================================
 # MAIN 
 # ============================================================
 
 if __name__ == "__main__":
     OUT_DIR.mkdir(exist_ok=True)
+    RUN_DIR.mkdir(parents=True, exist_ok=True)
+    print(f"Classifier: {CLASSIFIER}   (results go to {RUN_DIR})")
 
     print("Loading data...")
     train = load_split(TRAIN_DIR)
@@ -881,10 +1031,23 @@ if __name__ == "__main__":
         print("\nDegradation sweep (validation set)...")
         results = run_sweep(valid, model, stride=SWEEP_STRIDE)
         print_sweep(results)
-        plot_sweep(results, OUT_DIR / "degradation_sweep.png")
-        print(f"Saved {OUT_DIR / 'degradation_sweep.png'}")
+        save_pickle(results, CACHE_DIR / "sweep_results.pkl")
+        plot_sweep(results, RUN_DIR / "degradation_sweep.png")
+        print(f"Saved {RUN_DIR / 'degradation_sweep.png'}")
 
         sweep_otsu_params(valid, OTSU_SWEEP_AT[0], OTSU_SWEEP_AT[1], model, stride=SWEEP_STRIDE)
+
+    if RUN_CLAHE_SWEEP:
+        if "model" not in globals():
+            print("\nTraining classifier on well-lit training images...")
+            model = train_classifier(train)
+        print("\nCLAHE settings sweep (validation set)...")
+        clahe_results = sweep_clahe_params(valid, model, stride=CLAHE_SWEEP_STRIDE)
+        save_pickle(clahe_results, CACHE_DIR / "clahe_sweep.pkl")
+        print_clahe_sweep(clahe_results)
+        plot_clahe_sweep(clahe_results, RUN_DIR, "acc")
+        plot_clahe_sweep(clahe_results, RUN_DIR, "det")
+        print(f"Saved the CLAHE sweep figures to {RUN_DIR}")
 
     if RUN_STORIES:
         if "model" not in globals():          # the sweeps already trained it when RUN_SWEEP is on
@@ -899,7 +1062,4 @@ if __name__ == "__main__":
             ("pipeline degradation",     degraded, lambda img: img),   # Data/test_degredation is already degraded
         ]
         for tag, imgs, fn in STORY_SETS:
-            make_story_figures(imgs, fn, tag, OUT_DIR / "stories", model, per_cat=STORY_PER_CAT)
-
-    if "results" in globals():            # the sweep results (set when RUN_SWEEP is on)
-        save_pickle(results, CACHE_DIR / "sweep_results.pkl")
+            make_story_figures(imgs, fn, tag, RUN_DIR / "stories", model, per_cat=STORY_PER_CAT)

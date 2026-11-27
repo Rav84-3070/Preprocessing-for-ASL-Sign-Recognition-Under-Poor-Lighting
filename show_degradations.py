@@ -1,5 +1,15 @@
 """
-example image showing all degradations
+show_degradations.py: every degradation on the SAME image, side by side.
+
+Row 1: the original, then gamma darkening / washing out (brightness changed everywhere)
+Row 2: the original, then the left-side shadow at increasing strength, then the pipeline
+       degradation (the images in Data/test_degredation)
+Row 3: the original, then a wide shadow that reaches across onto the hand
+
+It uses the degradation functions and levels from evaluate.py, so it always matches what the
+experiments use: add a level to DEGRADATIONS in evaluate.py and it shows up here.
+
+Run:  python show_degradations.py        (needs Data/test; Data/test_degredation is optional)
 """
 import cv2
 import matplotlib.pyplot as plt
@@ -15,6 +25,8 @@ OUT_PATH = E.OUT_DIR / "degradations_overview.png"
 def _describe(family, level):
     if family == "gamma":
         return f"gamma {level}\n" + ("washed out" if level < 1 else "darker")
+    if family == "shade_wide":
+        return f"wide shade {level}\nshadow over the hand"
     return f"shade {level}\nleft shadow"
 
 
@@ -36,10 +48,8 @@ def make_overview(sample, pipeline_img=None, path=OUT_PATH):
         for lvl in levels:
             if lvl != E.NEUTRAL[family]:
                 panels.append((_describe(family, lvl), fn(sample.img, lvl)))
-        if family == "shade":
-            panels.append(("shade 0.9, reach 3\nshadow over the hand", E.shade_degrade(sample.img, 0.9, reach=3.0)))
-            if pipeline_img is not None:
-                panels.append(("pipeline\n(albumentations)", pipeline_img))
+        if family == "shade" and pipeline_img is not None:
+            panels.append(("pipeline\n(albumentations)", pipeline_img))
         rows.append((family, panels))
 
     ncols = max(len(p) for _, p in rows)
@@ -52,8 +62,8 @@ def make_overview(sample, pipeline_img=None, path=OUT_PATH):
                 _panel(ax, panels[c][1], panels[c][0])
             else:
                 ax.axis("off")
-        axes[r, 0].set_ylabel("gamma\n(whole image)" if family == "gamma"
-                              else "shade + pipeline\n(uneven light)", fontsize=11)
+        axes[r, 0].set_ylabel({"gamma": "gamma\n(whole image)", "shade": "shade + pipeline\n(left shadow)",
+                               "shade_wide": "wide shade\n(over the hand)"}.get(family, family), fontsize=11)
     fig.suptitle(f"Every degradation on one image  ({sample.name[:24]}, letter {sample.label})",
                  fontsize=12, y=0.995)
     plt.tight_layout(rect=(0, 0, 1, 0.96))
