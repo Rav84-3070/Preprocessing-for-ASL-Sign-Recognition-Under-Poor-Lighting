@@ -3,19 +3,16 @@ import xml.etree.ElementTree as ET
 import numpy as np
 import cv2
 import matplotlib.pyplot as plt
-import pandas as pd
 
 from sklearn.model_selection import GridSearchCV
-from sklearn.model_selection import cross_val_predict, StratifiedKFold
-from sklearn.metrics import ConfusionMatrixDisplay
-
+from sklearn.model_selection import  StratifiedKFold
 
 from hand import get_landmarks, draw_landmarks               # MediaPipe wrapper
 from kNN import landmarks_to_features, knn                   # kNN classifier
 from kNN import param_grid
 
 TRAIN_DIR = pathlib.Path('Data/train')
-TEST_DIR = pathlib.Path('Data/test')
+TEST_DIR = pathlib.Path('Data/test_degredation')
 
 # ----- DEGRADATION -----
 
