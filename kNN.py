@@ -22,28 +22,20 @@ from sklearn.model_selection import GridSearchCV    #grid search for k1 through 
 # Returns landmarks as vector 
 def landmarks_to_features(hand_landmarks, img_shape, use_z = True):
 
-    #(21, 3) array: each point has x(width), y(height), and z(depth) from origin
     pts = np.array([[lm.x, lm.y, lm.z] for lm in hand_landmarks])
 
-    pts[:,0] *= img_shape[1]            #scale point height and width by image height and width    
-    pts[:,1] *= img_shape[0]            #necessary to do this b/c we want proportionality
-    pts[:,2] *= img_shape[1]            #scale z same as other dimensions
-    #z remains same scale
+    pts[:, 0] *= img_shape[1]      # x, pixels (width)
+    pts[:, 1] *= img_shape[0]      # y,  pixels (height)
+    pts[:, 2] *= img_shape[1]      # z uses the same scale as x
 
-    #got rid of origin at wrist since is wasted the features at that landmark (constant 0)
-    v = pts[9, :2]  
-    a = -np.pi/2 - np.arctan2(v[1], v[0])
-    R = np.array([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]])
-    pts[:, :2] = pts[:, :2] @ R.T
-
-    scale = np.linalg.norm(pts[9, :2])  #get scale (this is distance from wrist to middle finger - palm size)
-    pts /= (scale + 1e-8)               #scale each point
+    # palm size: wrist (0) to middle-finger knuckle (9); pdist handles translation and rotation
+    scale = np.linalg.norm(pts[9, :2] - pts[0, :2])
+    pts /= (scale + 1e-8)
 
     if not use_z:
-        pts = pts[:,:2] 
+        pts = pts[:, :2]
 
-    feats = pdist(pts)          #added joint angles
-    return feats.flatten()      #return either 63 pts (w/ z) or 42 pts (w/out z)
+    return pdist(pts)              # 210 pairwise distances
 
 
 #Media pipe takes images, does drawing, and extracts features to input into classifier
