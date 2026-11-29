@@ -42,9 +42,9 @@ CACHE_DIR = RUN_DIR / "cache"                  # saved results and key images, s
 TRAIN_FEATS = OUT_DIR / "train_feats.npz"      # training-image landmark features, saved once and shared by both classifiers
 
 CLAHE_SETTINGS = dict(clip=2.0, tile=8, blend=1.0)   # clip limit, tiles per side, blend (1 = full CLAHE, 0.5 = half mixed with the original)
-CLAHE_AUTO = True                              # use the CLAHE sweep's best setting for everything after it (and in later runs, from the saved sweep)
-RUN_CLAHE_SWEEP = True                         # try many CLAHE settings on the validation set (slow)
-CLAHE_SWEEP_STRIDE = 3                         # 3 = every third validation image
+CLAHE_AUTO = True                                    # use the CLAHE sweep's best setting for everything after it (and in later runs, from the saved sweep)
+RUN_CLAHE_SWEEP = True                               # try many CLAHE settings on the validation set (slow)
+CLAHE_SWEEP_STRIDE = 3                               # 3 = every third validation image
 CLAHE_GRID = dict(clip=[0.5, 1.0, 2.0, 4.0], tile=[2, 4, 8], blend=[0.5, 1.0])
 CLAHE_SWEEP_CONDITIONS = [("gamma", 1.0), ("gamma", 2.0), ("gamma", 3.0), ("shade_wide", 0.9)]
 
