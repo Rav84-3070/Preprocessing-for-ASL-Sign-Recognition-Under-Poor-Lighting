@@ -60,7 +60,8 @@ ZOOM_STRIDE = 2                                # validation only, the test set u
 RUN_FINAL = True                               # test set with clahe frozen, the numbers to report
 FINAL_CONDITIONS = [("gamma", 1.0), ("gamma", 2.0), ("gamma", 3.0), ("shade", 0.9), ("shade_wide", 0.7), ("shade_wide", 0.9)]
 PRIMARY_CONDITION = "shade_wide 0.9"           # the one comparison planned before looking at test results
-SHADOW_RATIO = 0.5                             # hand counts as "in shadow" below this fraction of its brightness
+SHADOW_RATIO = 0.5   
+SHOW_BANDS = False     # hand counts as "in shadow" below this fraction of its brightness
 
 RUN_STORIES = True
 STORY_METHODS = ["clahe", "otsu", "clahe+otsu"]   # one story figure per method and degradation
@@ -356,7 +357,7 @@ def plot_sweep(results, path, title=""):
             ax = axes[r, c]
             for m in methods_of(results):
                 ax.plot(xs, [res[m][key].mean() for res in levels.values()], marker="o", color=METHOD_COLORS[m], label=m)
-                if band:                                       # 95% wilson band
+                if band and SHOW_BANDS:                                       # 95% wilson band
                     ci = np.array([wilson(res[m][key].sum(), len(res[m][key])) for res in levels.values()])
                     ax.fill_between(xs, ci[:, 0], ci[:, 1], color=METHOD_COLORS[m], alpha=0.10)
             ax.set_xticks(xs)
@@ -560,7 +561,8 @@ def plot_final(results, path, clahe):
         for j, m in enumerate(methods):
             vals = np.array([results[l]["res"][m][key].mean() for l in labels])
             ci = np.array([wilson(results[l]["res"][m][key].sum(), len(results[l]["res"][m][key])) for l in labels])
-            ax.bar(xs + (j - (len(methods) - 1) / 2) * width, vals, width, yerr=[vals - ci[:, 0], ci[:, 1] - vals],
+            err = [vals - ci[:, 0], ci[:, 1] - vals] if SHOW_BANDS else None
+            ax.bar(xs + (j - (len(methods) - 1) / 2) * width, vals, width, yerr=err,
                    capsize=2, color=METHOD_COLORS[m], label=m)
         ax.set_xticks(xs)
         ax.set_xticklabels([l.replace(" ", "\n", 1) for l in labels], fontsize=8)
@@ -571,7 +573,7 @@ def plot_final(results, path, clahe):
     fig.legend(handles, names, loc="lower center", ncol=len(names), fontsize=9, frameon=False)
     n = len(results[labels[0]]["res"]["none"]["ok"])
     fig.suptitle(f"test set, clahe frozen at clip {clahe['clip']}, tile {clahe['tile']}x{clahe['tile']}, blend {clahe['blend']}  "
-                 f"({CLASSIFIER}, about {n} photos per condition, 95% intervals)", fontsize=11)
+                f"({CLASSIFIER}, about {n} photos per condition{', 95% intervals' if SHOW_BANDS else ''})", fontsize=11)
     plt.tight_layout(rect=(0, 0.06, 1, 1))
     plt.savefig(path, dpi=200)
     plt.close(fig)
