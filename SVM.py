@@ -12,12 +12,12 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVC
 
-from run_milestone import load, darken, TEST_DIR
+from run_milestone import load, TEST_DIR
 from hand import get_landmarks
 from kNN import landmarks_to_features
 
 # Best hyperparameters from the grid search 
-BEST_PARAMS = {"C": 100, "gamma": 0.001, "kernel": "rbf"}
+BEST_PARAMS = {"C": 100, "gamma": "scale", "kernel": "rbf"}
 
 def build_model():
     return make_pipeline(StandardScaler(), SVC(**BEST_PARAMS))
@@ -49,7 +49,7 @@ if __name__ == "__main__":
     joblib.dump(best_model, "svm_model.joblib")   # reload later with joblib.load
 
     test = load(TEST_DIR)
-    conditions = {"lit": lambda im: im, "dark": darken}
+    conditions = {"degraded images": lambda im: im}
     rows = [{"condition": c, **evaluate(best_model, test, f)}
             for c, f in conditions.items()]
     print(pd.DataFrame(rows).round(3).to_string(index=False))

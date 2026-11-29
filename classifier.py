@@ -6,8 +6,6 @@ and test a new classifier
 '''
 
 import numpy as np
-import cv2
-import matplotlib.pyplot as plt
 import pandas as pd
 
 from sklearn.model_selection import StratifiedKFold, cross_val_score
@@ -21,7 +19,7 @@ from sklearn.neural_network import MLPClassifier
 from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
 
 from sklearn.model_selection import GridSearchCV
-from sklearn.model_selection import cross_val_predict, StratifiedKFold
+from sklearn.model_selection import  StratifiedKFold
 from sklearn.metrics import ConfusionMatrixDisplay
 
 from run_milestone import load, darken ,TEST_DIR
