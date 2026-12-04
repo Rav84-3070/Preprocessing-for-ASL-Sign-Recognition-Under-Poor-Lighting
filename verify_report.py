@@ -93,7 +93,7 @@ if rows:
           (pct(det(W9, "none").mean()), pct(det(W9, "clahe").mean()), pct(det(W9, "gamma_fix").mean())), ("35%", "36%", "57%"))
     up, down, p = mcnemar(ok(W9, "none"), ok(W9, "clahe"))
     check("shade wide 0.9: CLAHE accuracy wrong->right / right->wrong", (up, down), (1, 3))
-    check("shade wide 0.9: CLAHE accuracy p", f"{p:.2f}", "0.63")
+    check("shade wide 0.9: CLAHE accuracy p", f"{p:.3f}", "0.625")
     up, down, p = mcnemar(ok(W9, "none"), ok(W9, "gamma_fix"))
     check("shade wide 0.9: Gamma Fix accuracy p", f"{p:.3f}", "0.002")
     check("shade wide 0.9: Gamma Fix detection p", f"{mcnemar(det(W9, 'none'), det(W9, 'gamma_fix'))[2]:.3f}", "0.002")
