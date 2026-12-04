@@ -1,0 +1,13 @@
+# data and large files are linked in the README instead of uploaded
+Data/
+results/
+*.joblib
+test_dark.npz
+test_lit.npz
+
+# python and editor files
+__pycache__/
+*.pyc
+venv/
+.venv/
+.vscode/
